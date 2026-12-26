@@ -64,7 +64,8 @@ body:has(>#rueda:not([hidden])) #hud #hint{visibility:hidden}
  #hud .azul{background:#1560c4;color:var(--blanco)}#hud .rojo{background:#e5262b;color:var(--blanco)}
  #hud button.cartel{pointer-events:auto}#hud button.cartel:hover{filter:brightness(1.1)}
  #hud :is(#rumbo,#cuenta) b,#hud .cartel #road{display:block;font:900 calc(58*var(--u))/1 var(--letra);text-transform:uppercase;letter-spacing:0;-webkit-text-stroke:0;max-width:calc(440*var(--u));overflow:hidden;text-overflow:ellipsis}
- #hud :is(#rumbo b,.cartel #road).largo{font-size:calc(38*var(--u))}
+ /* Un nombre largo (los hospitales de la ambulancia) pasa a dos líneas en vez de cortarse. */
+ #hud :is(#rumbo b,.cartel #road).largo{font-size:calc(38*var(--u));line-height:1.05;white-space:normal;text-wrap:balance}
  #hud :is(#rumbo,#cuenta) small{display:block;font-size:calc(29*var(--u));max-width:calc(440*var(--u));overflow:hidden;text-overflow:ellipsis}
  #rumbo svg{display:none;flex:none;width:calc(52*var(--u));height:calc(60*var(--u));fill:currentColor;stroke:none;will-change:transform}
  #rumbo.flechado svg{display:block}
@@ -202,5 +203,12 @@ body:has(>#rueda:not([hidden])) #hud #hint{visibility:hidden}
  #hud #avisoRadio.selector small{font-size:12px}
  #hud #avisoRadio.selector.conCancion b{font-size:11px}
  #hud:has(#avisoRadio.selector.visible) #toast{top:calc(var(--top) + 98px)}
+}
+/* Celular acostado muy angosto (568x320): la tarjeta llega hasta media pantalla, así que «Bajar», la radio y la velocidad
+   van en la fila de abajo, entre el plano y los pedales. */
+@media (max-width:610px) and (max-height:480px){
+ body.driving #hud #dock{left:50%;right:auto;transform:translateX(-50%);bottom:calc(var(--bot) + 7px)}
+ #hud #botonRadio{right:calc(var(--mx) + 157px);bottom:calc(var(--bot) + 7px)}
+ body.driving #hud #speed{right:calc(var(--mx) + 340px);bottom:calc(var(--bot) + 7px)}
 }
 @media(prefers-reduced-motion:reduce){#aro.baja .corazon{animation:none!important}}

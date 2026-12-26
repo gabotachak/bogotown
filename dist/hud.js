@@ -9,7 +9,7 @@ import {escribir} from './mando.js'
 // Colores del mapa pequeño. El plano grande conserva los suyos.
 export const TONOS={fondo:'#2a2350',borde:'#1d1840',manzana:'#43397a',alta:'#544a92',parque:'#2fb35b',agua:'#5cc9f5',orilla:'#1d1840',calle:'#fffdf4',avenida:'#fffdf4'}
 
-const LETRA='Londrina Solid',BORLAS=12,PASO=34,LARGO=18
+const LETRA='Londrina Solid',BORLAS=12,PASO=34,LARGO=17
 const texto=escribir
 const ver=(n,v)=>{if(n.hidden===v)n.hidden=!v}
 const letrero=(n,c)=>{if(n.className!==c)n.className=c}

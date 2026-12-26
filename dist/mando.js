@@ -19,7 +19,7 @@ export const glifo=b=>{const n=cruceta(b);return '<kbd class="solo-mando" data-b
 export const doble=(teclas,botones)=>'<span class="solo-teclas">'+teclas+'</span><span class="solo-mando">'+botones+'</span>'
 
 // Los avisos que nombran un botón lo escriben entre corchetes ([Y]) y aquí se vuelve su dibujo; lo demás entra como texto.
-const BOTONES=/\[(LB|RB|LT|RT|Menu|A|B|X|Y|↑|↓|←|→)\]/g
+const BOTONES=/\[(LB|RB|LT|RT|L3|Menu|A|B|X|Y|↑|↓|←|→)\]/g
 export const conGlifos=html=>html.replace(BOTONES,(_,b)=>glifo(b))
 export function escribir(nodo,texto){
  if(!texto.includes('[')){if(nodo.textContent!==texto)nodo.textContent=texto;return}
