@@ -4,7 +4,7 @@ import {arsenal,pesos} from './arsenal.js'
 import {cronometro,metros} from './hud.js'
 import {tr} from './idioma.js'
 
-export function menu({pausar,estado,audio,say,mapa,mision,camello,red}){
+export function menu({pausar,estado,audio,say,mapa,mision,camello,red,interfaz,zoom}){
  const $=id=>document.getElementById(id)
  const ayuda=$('help'),letreros=[...$('senales').querySelectorAll('[role=tab]')],tablas=letreros.map(s=>$(s.getAttribute('aria-controls')))
  const encargos=[...$('tablaTrabajos').querySelectorAll('.encargo')]
@@ -32,11 +32,13 @@ export function menu({pausar,estado,audio,say,mapa,mision,camello,red}){
  }
  // Los lados cambian el valor del renglón. En el idioma sólo pasan el foco: escogerlo recarga la página.
  function cambiar(r,d){
-  const hora=r.querySelector('[type=range]'),radios=[...r.querySelectorAll('[type=radio]')],fichas=[...r.querySelectorAll('[data-idioma]')]
+  const rango=r.querySelector('[type=range]'),radios=[...r.querySelectorAll('[type=radio]')],fichas=[...r.querySelectorAll('[data-idioma]')]
   const siguiente=(lista,k)=>lista[(k+d+lista.length)%lista.length]
-  if(hora){
-   hora.valueAsNumber=(hora.valueAsNumber+d*.5+24)%24
-   hora.dispatchEvent(new Event('input',{bubbles:true}))
+  if(rango){
+   // La hora da la vuelta a medianoche; lo demás se detiene en sus topes.
+   const v=rango.valueAsNumber+d*Number(rango.step)
+   rango.valueAsNumber=rango.id==='hora'?(v+24)%24:Math.round(Math.max(Number(rango.min),Math.min(Number(rango.max),v))*100)/100
+   rango.dispatchEvent(new Event('input',{bubbles:true}))
   }else if(radios.length){const q=siguiente(radios,radios.findIndex(q=>q.checked));q.click();q.focus({preventScroll:true})}
   else if(fichas.length)siguiente(fichas,Math.max(0,fichas.indexOf(document.activeElement))).focus({preventScroll:true})
   else if(r===$('menuSonido'))r.click()
@@ -48,12 +50,16 @@ export function menu({pausar,estado,audio,say,mapa,mision,camello,red}){
   $('menuMarca').hidden=!mapa.marca
   if(mapa.marca)decir('menuMarcado',tr(mapa.marca[0]))
  }
+ const verZoom=v=>decir('zoomTexto',tr('{n} %',{n:Math.round(v*100)}))
  function alDia(){
-  const {vida,volante}=estado(),q=mision.cartel(),turno=!q&&camello.activo?camello.cartel():null,va=q||turno,sala=red.sala
+  const {vida,volante,limpia,zoom:escala}=estado(),q=mision.cartel(),turno=!q&&camello.activo?camello.cartel():null,va=q||turno,sala=red.sala
   decir('menuPlata',pesos(arsenal.plata));decir('menuVida',tr('Vida {n}',{n:Math.round(vida)}))
   $('menuLibres').querySelector('b').textContent=mision.libres
   $('menuLibres').querySelector('small').textContent=tr(mision.libres===1?'encargo':'encargos')
   oir();verMarca()
+  $('zoomMapa').value=escala;verZoom(escala)
+  decir('menuInterfaz',tr(limpia?'Mostrar la interfaz':'Ocultar la interfaz'))
+  $('menuChat').hidden=!red.chat
   for(const k of ['menuSeguir','menuDejar','menuEncargo'])$(k).hidden=!va
   $('menuCamellar').hidden=!!va||!volante;$('menuPuntos').hidden=!!va||volante
   if(va){
@@ -79,7 +85,13 @@ export function menu({pausar,estado,audio,say,mapa,mision,camello,red}){
 
  // Lo que sigue en la calle cierra primero la pausa: así el aviso se ve y el juego no queda detenido.
  const enLaCalle=(id,f)=>{$(id).onclick=()=>{pausar();f?.()}}
- enLaCalle('menuMapa',mapa.abrir);enLaCalle('menuPuntos',mapa.abrir)
+ // Del mapa se vuelve a la pausa, al letrero y al renglón de donde se salió.
+ for(const id of ['menuMapa','menuPuntos'])$(id).onclick=()=>{
+  const letrero=cual
+  pausar();mapa.abrir(()=>{pausar();poner(letrero);escoger($(id))})
+ }
+ enLaCalle('menuChat',red.chatear);enLaCalle('menuInterfaz',interfaz)
+ $('zoomMapa').oninput=e=>{const v=Number(e.target.value);zoom(v);verZoom(v)}
  enLaCalle('menuSeguir');enLaCalle('menuCamellar',camello.alternar)
  enLaCalle('menuDejar',()=>mision.cartel()?mision.cancelar():camello.alternar())
  enLaCalle('menuSala',red.abrir)
@@ -100,20 +112,40 @@ export function menu({pausar,estado,audio,say,mapa,mision,camello,red}){
   const r=e.target.closest('.renglon')
   if(r&&r!==elegida)escoger(r)
  })
+ // La navegación de la pausa: la usan el teclado y el mando (mando.js). false si la tecla no era de aquí.
+ function asegurar(){if(!ayuda.contains(document.activeElement))escoger(elegida)}
+ function navegar(code,repetida){
+  asegurar()
+  const letrero=letreros.includes(document.activeElement),lado={ArrowLeft:-1,ArrowRight:1}[code],alto={ArrowUp:-1,ArrowDown:1}[code]
+  if(code==='KeyQ'||code==='KeyE'){if(!repetida)poner(cual+(code==='KeyE'?1:-1))}
+  else if(alto){if(letrero)escoger(elegida);else mover(alto)}
+  else if(lado){if(letrero)poner(cual+lado,true);else cambiar(elegida,lado)}
+  else return false
+  return true
+ }
  // En captura: Enter también abre el chat de la sala, y aquí sólo debe activar el renglón. Esc y P siguen hasta juego.js.
  addEventListener('keydown',e=>{
   if(ayuda.hidden||e.metaKey||e.ctrlKey||e.altKey)return
-  if(!ayuda.contains(document.activeElement))escoger(elegida)
-  const letrero=letreros.includes(document.activeElement),lado={ArrowLeft:-1,ArrowRight:1}[e.code],alto={ArrowUp:-1,ArrowDown:1}[e.code]
-  if(e.code==='KeyQ'||e.code==='KeyE'){if(!e.repeat)poner(cual+(e.code==='KeyE'?1:-1))}
-  else if(alto){if(letrero)escoger(elegida);else mover(alto)}
-  else if(lado){if(letrero)poner(cual+lado,true);else cambiar(elegida,lado)}
-  else{
-   if(['Enter','NumpadEnter','Space'].includes(e.code))e.stopPropagation()
-   return
-  }
-  e.preventDefault()
+  if(navegar(e.code,e.repeat))e.preventDefault()
+  else if(['Enter','NumpadEnter','Space'].includes(e.code))e.stopPropagation()
  },true)
 
- return {abrir(){$('controles').open=false;alDia();poner(0)}}
+ return {
+  abrir(){$('controles').open=false;alDia();poner(0)},
+  navegar,
+  // El botón A.
+  elegir(){asegurar();document.activeElement.click()},
+  // El botón B retrocede un nivel. false: ya estaba en el primero y hay que salir.
+  volver(){
+   const seccion=$('controles')
+   if(!seccion.open)return false
+   seccion.open=false;escoger(seccion.querySelector('.renglon'))
+   return true
+  },
+  // Qué botones sirven en el renglón escogido: A elegir, C cambiar, R desplazar.
+  get pie(){
+   const r=elegida,cambia=!!r.querySelector('[type=range],[type=radio],[data-idioma]')||r===$('menuSonido')
+   return (r.querySelector('[type=range],[type=radio]')?'':'A')+(cambia?'C':'')+($('controles').open?'R':'')
+  }
+ }
 }

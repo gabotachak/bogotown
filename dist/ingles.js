@@ -736,6 +736,8 @@ export default {
  "A pie":"On foot",
  "Moverse":"Move",
  "Cambiar de arma":"Switch weapon",
+ "En carro":"In a car",
+ "Zoom del mapa":"Map zoom",
  "Vehículo":"Vehicle",
  "Acelerar":"Accelerate",
  "Frenar y reversa":"Brake and reverse",

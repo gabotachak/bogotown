@@ -260,7 +260,7 @@ export function trabajos({T,scene,p,altura,say,hud,gente,paradas=[],ocupado=()=>
  api.alternar=alternar
  // Para los letreros del pórtico. Con `aviso` todavía no se trabaja: es la invitación a empezar.
  api.cartel=()=>{
-  if(!t)return panel.hidden||!p.seat?null:{aviso:true,grande:tr(TIPOS[tipoDe(p.seat)].nombre),nota:tactil?tr('Toca para camellar'):tr('K para camellar')}
+  if(!t)return panel.hidden||!p.seat?null:{aviso:true,grande:tr(TIPOS[tipoDe(p.seat)].nombre),nota:segun(tactil?tr('Toca para camellar'):tr('K para camellar'),tr('Cruceta ↓ para camellar'))}
   const cfg=TIPOS[t],llevar=fase==='llevar',meta=llevar?destino:origen,oficio=tr(cfg.nombre)+(racha?' · '+tr('racha {n}',{n:racha}):'')
   const q={grande:'',nota:oficio,x:undefined,z:undefined,dist:0,segundos:llevar&&limite?limite-reloj:null,ganado:turno.ganado}
   if(fuera>0){q.grande=tr('Vuelve al vehículo');q.nota=tr('{n} s',{n:Math.ceil(15-fuera)});return q}

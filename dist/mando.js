@@ -25,6 +25,12 @@ const MENUS=[
 const linea=(botones,texto)=>'<span>'+botones.split(' ').map(glifo).join('')+' '+texto+'</span>'
 function leyendaDe(cual){
  const menu=()=>linea('A',tr('Elegir'))+linea('B',tr('Volver'))+linea('↕',tr('Mover'))
+ // En la pausa sólo sale lo que sirve en el renglón escogido (menu.js).
+ if(cual.startsWith('pausa:')){
+  const q=cual.slice(6)
+  return (q.includes('A')?linea('A',tr('Elegir')):'')+linea('B',tr('Volver'))+linea('↕',tr('Mover'))+
+   (q.includes('C')?linea('↔',tr('Cambiar')):'')+(q.includes('R')?linea('R',tr('Desplazar')):'')
+ }
  if(cual==='menu')return menu()
  if(cual==='pausa')return menu()+linea('R',tr('Desplazar'))
  if(cual==='carga')return linea('A',tr('Elegir'))+linea('↕',tr('Mover'))
@@ -290,6 +296,8 @@ export function mando(doc,a){
    leyenda(a.enMapa(dt,mapa)||null)
    return
   }
+  // La pausa trae su propia navegación (menu.js): el mando la usa como el teclado, sin un segundo foco.
+  if(raiz.id==='help'&&a.menu){enPausa(raiz,mueve,dt);return}
   leyenda(raiz.id==='help'||raiz===creditos?'pausa':raiz.id==='tecladoMando'?'teclado':raiz.id==='loading'?'carga':'menu')
   const escribiendo=raiz.id==='tecladoMando'
   if(escribiendo){
@@ -346,6 +354,17 @@ export function mando(doc,a){
    if(foco.type==='text'||foco.type==='search')teclado.abrir(foco)
    else foco.click()
   }
+ }
+ const FLECHAS={'-2':'ArrowUp',2:'ArrowDown','-1':'ArrowLeft',1:'ArrowRight'}
+ function enPausa(raiz,mueve,dt){
+  leyenda('pausa:'+a.menu.pie)
+  if(nuevo[MENU]){a.pausa();return}
+  if(nuevo[B]){if(!a.menu.volver())a.pausa();return}
+  // El stick derecho desplaza la lista de controles.
+  if(der.y)raiz.querySelector('#panel').scrollBy(0,der.y*900*dt)
+  if(nuevo[LB]||nuevo[RB])a.menu.navegar(nuevo[LB]?'KeyQ':'KeyE')
+  if(mueve)a.menu.navegar(FLECHAS[mueve])
+  if(nuevo[A])a.menu.elegir()
  }
  return Object.assign(s,{salir})
 }

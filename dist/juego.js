@@ -429,7 +429,6 @@ function audio(){
  if(sound)void ruidos.cargar()
  sincronizarAudio()
  try{localStorage.setItem('bogotown.sonido',sound?'on':'off')}catch{}
- $('#sonidoMando').textContent=tr(sound?'Silenciar':'Activar sonido')
  $('#sound').setAttribute('aria-label',tr(sound?'Silenciar':'Activar sonido'))
  $('#wave').setAttribute('d',sound?'M16 8q4 4 0 8m3-11q7 7 0 14':'m16 10 5 5m0-5-5 5')
 }
@@ -799,11 +798,7 @@ horaControl.onchange=aplicarHora
 function pause(){
  if(paused){aplicarHora();$('#sinMando').hidden=true}
  else{
-  // Lo que con mando sólo vive en la interfaz, repetido en la pausa.
-  $('#salaMando').hidden=!$('#abrirSala');$('#chatMando').hidden=$('#chat .abrir')?.hidden!==false
-  $('#cancelarMando').hidden=!$('#mision')?.classList.contains('activa')
-  $('#interfazMando').textContent=tr(clean?'Mostrar la interfaz':'Ocultar la interfaz')
-  horaControl.value=horaLocal;$('#zoomMando').value=escalaMini
+  horaControl.value=horaLocal
   indicarHora(horaLocal)
  }
  mostrarFiltro()
@@ -816,16 +811,11 @@ function pause(){
 $('#menu').onclick=$('#close').onclick=pause;$('#help').onclick=e=>{if(e.target===$('#help'))pause()}
 $('#reset').onclick=()=>{pause();volver()}
 const menuPausa=menu({pausar:pause,audio,say,mapa:navegacion,mision,camello,
- estado:()=>({vida:jugadorSalud.vida,sonido:sound,volante:!!p.seat&&!p.seat.avion}),
- // En la vista limpia no hay tablero donde abrir la sala.
- red:{get sala(){return red.sala},abrir(){if(clean)photo();red.abrir()}}})
-$('#sonidoMando').onclick=audio
-$('#interfazMando').onclick=()=>{pause();photo()}
-$('#zoomMando').oninput=e=>{escalaMini=Number(e.target.value)}
-$('#mapaMando').onclick=()=>{pause();$('#mini').click()}
-$('#salaMando').onclick=()=>{pause();if($('#enLinea').hidden)$('#abrirSala').click()}
-$('#chatMando').onclick=()=>{pause();$('#chat .abrir').click()}
-$('#cancelarMando').onclick=()=>{pause();$('#mision').click()}
+ estado:()=>({vida:jugadorSalud.vida,sonido:sound,volante:!!p.seat&&!p.seat.avion,limpia:clean,zoom:escalaMini}),
+ interfaz:()=>photo(),zoom:v=>{escalaMini=v},
+ // En la vista limpia no hay tablero donde abrir la sala ni el chat.
+ red:{get sala(){return red.sala},abrir(){if(clean)photo();red.abrir()},
+  get chat(){return $('#chat .abrir')?.hidden===false},chatear(){if(clean)photo();$('#chat .abrir').click()}}})
 for(const cuando of ['cambio-idioma','guardar-lugar'])addEventListener(cuando,()=>{
  // En la avioneta o dentro de una casa no hay punto de calle al cual volver.
  if(p.seat?.avion||hogar.adentro||viajando)return
@@ -929,7 +919,7 @@ raton=mirada(view,{
   orientar(p,dx,dy,tactil)
  }
 })
-joy=mando(document,{p,radio,
+joy=mando(document,{p,radio,menu:menuPausa,
  disponible:()=>cargaInicial.hidden&&!viajando,limpia:()=>clean,
  avisar:()=>{$('#sinMando').hidden=true;say(tr('Mando conectado · Los controles están en la pausa (Menu)'))},
  desconectado:()=>{if(!paused){pause();$('#sinMando').hidden=false}},

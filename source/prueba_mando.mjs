@@ -259,6 +259,24 @@ const [A,B,X,Y,LB,RB,LT,RT,VISTA,MENU,L3,R3,ARRIBA,ABAJO,IZQ,DER]=[0,1,2,3,4,5,6
  tienda.hidden=true;m.leer();assert.ok(!antes.clases.has('foco-mando'))
 }
 
+// --- La pausa usa su propia navegación ------------------------------------------------------
+{
+ const m=pagina(),{registro:r,ejes,leyenda}=m,hechos=[]
+ let abierta=false
+ m.a.menu={navegar:c=>hechos.push(c),elegir:()=>hechos.push('elegir'),volver:()=>{const s=abierta;abierta=false;return s},pie:'AC'}
+ m.conectar();m.leer()
+ const ayuda=m.panel('#help'),panel=m.nodo({id:'panel',tag:'article'});ayuda.poner(panel);ayuda.hidden=false
+ for(const b of [LB,RB,ABAJO,ARRIBA,IZQ,DER,A])m.toque(b)
+ assert.deepEqual(hechos,['KeyQ','KeyE','ArrowDown','ArrowUp','ArrowLeft','ArrowRight','elegir'])
+ assert.equal(m.doc.activeElement,null,'el foco es del menú: mando.js no pone otro')
+ assert.match(leyenda.innerHTML,/Elegir[\s\S]*Volver[\s\S]*Cambiar/);assert.doesNotMatch(leyenda.innerHTML,/Desplazar/)
+ // Mantener repite; el stick derecho desplaza la lista.
+ hechos.length=0;m.poner(ABAJO);m.leer(.1);m.leer(.4);m.leer(.1);assert.equal(hechos.length,3);m.soltar(ABAJO);m.leer()
+ ejes[3]=1;m.leer(.1);assert.ok(panel.scroll>0);ejes[3]=0;m.leer()
+ // B retrocede un nivel y en el primero sale; Menu sale de una.
+ abierta=true;m.toque(B);assert.equal(r.pausa,undefined);m.toque(B);assert.equal(r.pausa,1);m.toque(MENU);assert.equal(r.pausa,2)
+}
+
 // --- Teclado en pantalla --------------------------------------------------------------------
 {
  const m=pagina(),{nodo,caja,leyenda}=m
@@ -344,6 +362,13 @@ const [A,B,X,Y,LB,RB,LT,RT,VISTA,MENU,L3,R3,ARRIBA,ABAJO,IZQ,DER]=[0,1,2,3,4,5,6
  const [mx]=mira(),dist=aqui()[0]-mx
  paso({zoom:1})
  cerca(mira()[0],mx);cerca(aqui()[0]-mx,dist*Math.exp(.18),'zoom anclado')
+ // Abierto desde la pausa, B regresa a ella; el botón Menu sale a la calle, y abierto de otra forma no regresa.
+ let vueltas=0
+ const volver=()=>vueltas++
+ paso({menu:1});assert.ok($('#barrio').hidden)
+ api.abrir(volver);paso({});paso({b:1});assert.ok($('#barrio').hidden);assert.equal(vueltas,1)
+ api.abrir(volver);paso({});paso({menu:1});assert.equal(vueltas,1)
+ $('#mini').onclick();paso({});paso({b:1});assert.equal(vueltas,1)
 }
 
 // --- Ningún texto con tecla se queda sin versión de mando -----------------------------------
@@ -360,7 +385,7 @@ const [A,B,X,Y,LB,RB,LT,RT,VISTA,MENU,L3,R3,ARRIBA,ABAJO,IZQ,DER]=[0,1,2,3,4,5,6
  }
  assert.deepEqual(sueltos,[],'textos con tecla sin versión de mando')
  const pagina=readFileSync(new URL('index.html',dist),'utf8')
- const cuerpo=pagina.slice(pagina.indexOf('<body')).replace(/<section class="solo-teclas">[\s\S]*?<\/section>/g,'')
+ const cuerpo=pagina.slice(pagina.indexOf('<body')).replace(/<section class="solo-teclas">[\s\S]*?<\/section>|<div class="pistas solo-teclas">.*/g,'')
  for(const k of cuerpo.match(/<kbd[^>]*>/g))assert.ok(/data-b=|solo-teclas|<kbd>Esc/.test(k),'tecla sin versión de mando: '+k)
 }
 console.log('mando: juego, alternancia, menús, teclado en pantalla, créditos, cursor del mapa y textos')

@@ -27,23 +27,26 @@ body:has(#help:not([hidden])) #hud{visibility:hidden}
 #panel [data-paso="1"]:before{clip-path:polygon(0 0,100% 50%,0 100%)}
 #panel .paso:first-child{justify-items:end}#panel .paso:last-child{justify-items:start;margin-right:calc(var(--borde)*-.6)}
 #horaTexto{min-width:4.1em;text-align:center;font-variant-numeric:tabular-nums}
+#zoomTexto{min-width:2.9em;text-align:center;font-variant-numeric:tabular-nums}
 #panel small{font:400 var(--letrita)/1.2 var(--letra);letter-spacing:.01em;text-transform:none;color:var(--blanco)}#panel .elegida small{color:inherit}
 #menuMarcado{overflow:hidden;text-overflow:ellipsis}
 
 /* La hora es la franja del día: noche, amanecer, tarde y otra vez noche. */
-#hora{--dia:linear-gradient(90deg,#0f1a3d,#1d2f66 21%,#f29b6b 26%,#6fc1f2 34%,#7cc8f5 64%,#f58b4c 74%,#4a2f6b 80%,#0f1a3d);appearance:none;flex:1;min-width:0;height:var(--alto);margin:0;background:none;outline:0;cursor:pointer;touch-action:none}
-#hora::-webkit-slider-runnable-track{box-sizing:border-box;height:calc(var(--cifra)*.5);border:2px solid var(--blanco);border-radius:4px;background:var(--dia)}
-#hora::-moz-range-track{box-sizing:border-box;height:calc(var(--cifra)*.5);border:2px solid var(--blanco);border-radius:4px;background:var(--dia)}
-#hora::-webkit-slider-thumb{appearance:none;box-sizing:border-box;width:max(15px,calc(var(--cifra)*.42));height:calc(var(--cifra)*.92);margin-top:calc(var(--cifra)*-.21 - 2px);border:3px solid var(--negro);border-radius:5px;background:var(--blanco)}
-#hora::-moz-range-thumb{box-sizing:border-box;width:max(15px,calc(var(--cifra)*.42));height:calc(var(--cifra)*.92);border:3px solid var(--negro);border-radius:5px;background:var(--blanco)}
-.elegida #hora::-webkit-slider-runnable-track{border-color:var(--negro)}.elegida #hora::-moz-range-track{border-color:var(--negro)}
+#hora{--dia:linear-gradient(90deg,#0f1a3d,#1d2f66 21%,#f29b6b 26%,#6fc1f2 34%,#7cc8f5 64%,#f58b4c 74%,#4a2f6b 80%,#0f1a3d)}
+#zoomMapa{--dia:linear-gradient(90deg,#3a3a42,#fffdf4)}
+#hora,#zoomMapa{appearance:none;flex:1;min-width:0;height:var(--alto);margin:0;background:none;outline:0;cursor:pointer;touch-action:none}
+#hora::-webkit-slider-runnable-track,#zoomMapa::-webkit-slider-runnable-track{box-sizing:border-box;height:calc(var(--cifra)*.5);border:2px solid var(--blanco);border-radius:4px;background:var(--dia)}
+#hora::-moz-range-track,#zoomMapa::-moz-range-track{box-sizing:border-box;height:calc(var(--cifra)*.5);border:2px solid var(--blanco);border-radius:4px;background:var(--dia)}
+#hora::-webkit-slider-thumb,#zoomMapa::-webkit-slider-thumb{appearance:none;box-sizing:border-box;width:max(15px,calc(var(--cifra)*.42));height:calc(var(--cifra)*.92);margin-top:calc(var(--cifra)*-.21 - 2px);border:3px solid var(--negro);border-radius:5px;background:var(--blanco)}
+#hora::-moz-range-thumb,#zoomMapa::-moz-range-thumb{box-sizing:border-box;width:max(15px,calc(var(--cifra)*.42));height:calc(var(--cifra)*.92);border:3px solid var(--negro);border-radius:5px;background:var(--blanco)}
+.elegida #hora::-webkit-slider-runnable-track,.elegida #zoomMapa::-webkit-slider-runnable-track{border-color:var(--negro)}.elegida #hora::-moz-range-track,.elegida #zoomMapa::-moz-range-track{border-color:var(--negro)}
 
 /* Los dos idiomas a la vista: pintado el que está puesto, con anillo el que tiene el foco. */
 #panel [data-idioma]{padding:.14em .42em .2em;border:.07em solid currentColor;border-radius:.22em;background:none;color:inherit;font:900 var(--cifra)/1 var(--letra);outline:0}
 #panel [data-idioma]+[data-idioma]{margin-left:calc(var(--cifra)*.2)}
 #panel [data-idioma][aria-pressed=true]{background:var(--tinta);border-color:var(--tinta);color:var(--negro)}
 #panel .elegida [data-idioma][aria-pressed=true]{background:var(--negro);border-color:var(--negro);color:var(--amarillo)}
-#panel [data-idioma]:focus-visible{box-shadow:0 0 0 .09em var(--amarillo),0 0 0 .2em var(--negro)}
+#panel [data-idioma]:focus-visible,body.mando #panel [data-idioma]:focus{box-shadow:0 0 0 .09em var(--amarillo),0 0 0 .2em var(--negro)}
 
 /* Opciones: los radios siguen ahí para el teclado y el lector; se ve sólo el puesto, con lo que hace debajo. */
 #panel .opcion{display:block;height:calc(var(--alto) + var(--letrita)*1.25)}
@@ -62,9 +65,16 @@ body:has(#help:not([hidden])) #hud{visibility:hidden}
 .nota b{display:block;font-size:1.7em;line-height:1.1;font-weight:900;text-transform:uppercase;color:var(--amarillo)}
 #controles summary::-webkit-details-marker{display:none}
 #controles summary:after{content:'+'}#controles[open] summary:after{content:'−'}
-#controles dl{columns:2;column-gap:var(--borde);margin:0;padding:calc(var(--letrita)*.5) var(--borde) calc(var(--letrita)*.7);font-size:var(--letrita);line-height:1.2}
-#controles dl div{display:flex;justify-content:space-between;gap:.7em;padding:.16em 0;break-inside:avoid}
-#controles dd{margin:0;flex:none;color:var(--amarillo)}
+/* Los controles, por grupos. Abiertos, el renglón se queda arriba mientras se desplaza la lista. */
+#panel #controles[open]>.renglon{position:sticky;top:0;z-index:2}
+#panel #controles[open]>.renglon:not(.elegida){background:var(--negro)}
+#controles section{padding:0 var(--borde) calc(var(--letrita)*.6)}
+#controles h3{margin:0;padding:calc(var(--letrita)*.7) 0 calc(var(--letrita)*.2);border-bottom:2px solid #34343a;font:900 calc(var(--letrita)*1.3)/1.1 var(--letra);letter-spacing:.02em;text-transform:uppercase;color:var(--azul)}
+#controles dl{columns:2;column-gap:var(--borde);margin:0;padding:calc(var(--letrita)*.25) 0 0;font-size:var(--letrita);line-height:1.2}
+#controles dl div{display:flex;align-items:center;justify-content:space-between;gap:.7em;padding:.2em 0;break-inside:avoid}
+#controles dd{display:flex;gap:.2em;margin:0;flex:none;color:var(--amarillo)}
+/* El aviso de que se cayó el mando. */
+#panel .nota.alerta{border-top:0;background:#c81e24;font-weight:900;text-transform:uppercase}
 
 /* ---- Letreros ---- */
 #senales{display:flex}
@@ -104,6 +114,11 @@ body:has(#help:not([hidden])) #hud{visibility:hidden}
  #panel{max-height:min(100dvh - 475*var(--u),85dvh - 348*var(--u))}
  #tablaTrabajos{--alto:calc(76*var(--u))}
  #tablaAjustes{--alto:calc(66*var(--u));--rotulo:calc(54*var(--u));--cifra:calc(40*var(--u));--letrita:calc(24*var(--u))}
+ /* Con mando: LB y RB a los lados de los letreros; el cubo deja libre la esquina de la leyenda. */
+ body.mando #senales{gap:calc(14*var(--u));padding-left:calc(var(--izq) - 34*var(--u));padding-right:calc(var(--izq) - 34*var(--u))}
+ body.mando #senales:before,body.mando #senales:after{content:'LB';flex:none;box-sizing:border-box;width:max(34px,calc(54*var(--u)));height:max(30px,calc(44*var(--u)));margin-top:calc(22*var(--u));background:var(--negro);color:var(--blanco);border:2px solid var(--blanco);border-radius:8px;text-align:center;font:900 max(16px,calc(28*var(--u)))/1 var(--letra);letter-spacing:.02em;line-height:max(26px,calc(40*var(--u)))}
+ body.mando #senales:after{content:'RB'}
+ body.mando #cubo{bottom:calc(12*var(--u) + 44px)}
 }
 
 /* Ventana angosta con ratón: --u ya no baja más, así que los letreros se ajustan al ancho. */
@@ -112,7 +127,7 @@ body:has(#help:not([hidden])) #hud{visibility:hidden}
 /* ---- Táctil o angosto: los mismos letreros y la misma tabla, sin la cabina ---- */
 @media (pointer:coarse),(max-width:730px){
  #help{display:flex;flex-direction:column;gap:12px;box-sizing:border-box;padding:var(--top) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));background:#0d0d0fa8;
-  --alto:54px;--primero:66px;--rotulo:29px;--titular:42px;--cifra:21px;--letrita:15px;--borde:16px}
+  --alto:54px;--primero:66px;--rotulo:29px;--titular:42px;--cifra:21px;--letrita:16px;--borde:16px}
  #cabina{display:none}
  #pausaTitulo{font:900 30px/1 var(--letra);letter-spacing:0;text-transform:uppercase;color:var(--amarillo)}
  #cubo{position:absolute;top:calc(var(--top) + 3px);right:max(14px,env(safe-area-inset-right));display:flex;gap:12px;align-items:baseline;font-size:18px}#menuPlata{font-size:24px}
@@ -123,10 +138,19 @@ body:has(#help:not([hidden])) #hud{visibility:hidden}
  #colgada{display:flex;min-height:0}
  #panel{border-width:5px;border-radius:9px}
  #senales,#colgada{width:100%;max-width:640px;margin:0 auto}
- #panel .paso{width:44px;justify-items:center}#panel .paso:last-child{margin-right:calc(var(--borde)*-1)}#hora{min-width:44px}
+ #panel .paso{width:44px;justify-items:center}#panel .paso:last-child{margin-right:calc(var(--borde)*-1)}#hora,#zoomMapa{min-width:44px}
  #panel [data-idioma]{position:relative}#panel [data-idioma]:after{content:'';position:absolute;inset:-9px -4px}
  #controles dl{columns:auto}
 }
-@media (pointer:coarse){#controles dl{display:none}}
+/* En el celular no hay teclado: sólo sale la lista de botones, y con el mando. */
+@media (pointer:coarse){#controles section.solo-teclas{display:none}}
 @media (pointer:coarse) and (max-height:480px){#help{gap:8px;--alto:48px;--primero:54px;--titular:36px}#pausaTitulo{font-size:24px}#senales{grid-template-columns:repeat(5,1fr)}#senales button:nth-child(n){grid-column:auto}#senales,#colgada{max-width:none}}
+@media (pointer:coarse) and (max-height:480px){
+ body.mando #senales{grid-template-columns:auto repeat(5,1fr) auto;align-items:center}
+ body.mando #senales:before,body.mando #senales:after{content:'LB';width:32px;height:30px;box-sizing:border-box;background:var(--negro);color:var(--blanco);border:2px solid var(--blanco);border-radius:7px;text-align:center;font:900 16px/26px var(--letra);letter-spacing:.02em}
+ body.mando #senales:after{content:'RB'}
+}
+@media (pointer:coarse),(max-width:730px){body.mando #help{padding-bottom:62px}}
+/* Acostado hay ancho para las dos columnas de controles. */
+@media (pointer:coarse) and (orientation:landscape){#controles dl{columns:2}}
 @media (prefers-reduced-motion:reduce){.tabla{animation:none}}

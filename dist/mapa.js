@@ -459,7 +459,11 @@ export function mapa(p,cambiar,viajar,paradas=[],extras=()=>[],sectores=()=>[]){
   }
  }
  function refrescar(){if(!pendiente)pendiente=requestAnimationFrame(dibujar)}
+ // Desde la pausa: al volver atrás (B, Esc, ×) se regresa a ella. Marcar, viajar y el botón Menu salen a la calle.
+ let alVolver=null
+ function atras(){const volver=alVolver;alternar();volver?.()}
  function alternar(){
+  alVolver=null
   const abrir=modal.hidden
   modal.hidden=!abrir;cambiar(abrir);sitio=null
   if(abrir){
@@ -662,7 +666,7 @@ export function mapa(p,cambiar,viajar,paradas=[],extras=()=>[],sectores=()=>[]){
    destacar(i);elementos[i].op.scrollIntoView({block:'nearest'})
   }
  }
- $('#mini').onclick=cerrar.onclick=alternar
+ $('#mini').onclick=alternar;cerrar.onclick=atras
  // ---- Mando: un cursor propio sobre el mapa y un solo sitio activo a la vez ----
  const cursor=crear('span',null,'cursorAtlas solo-mando')
  foto.append(cursor)
@@ -693,7 +697,7 @@ export function mapa(p,cambiar,viajar,paradas=[],extras=()=>[],sectores=()=>[]){
   if(sitio===null){fila=0;alCursor(p.x,p.z);activar(local()?'lista':'cursor')}
   if(e.menu){alternar();return}
   if(e.b){
-   if(!elegido){alternar();return}
+   if(!elegido){atras();return}
    seleccionarPunto(null)
   }
   if(e.lb&&local()||e.rb&&!local()){
@@ -756,7 +760,7 @@ export function mapa(p,cambiar,viajar,paradas=[],extras=()=>[],sectores=()=>[]){
  const mostrarHora=()=>{luz.textContent=horaLocal>=16?tr('Ver de día'):tr('Ver al atardecer')}
  mostrarHora()
  luz.onclick=()=>{lighting(horaLocal>=16?12:17);mostrarHora()}
- modal.onclick=e=>{if(e.target===modal)alternar()}
+ modal.onclick=e=>{if(e.target===modal)atras()}
  new ResizeObserver(refrescar).observe(foto)
  window.addEventListener('keydown',e=>{
   // Con el teclado en pantalla abierto, la tecla es para el campo: la recoge mando.js.
@@ -768,7 +772,7 @@ export function mapa(p,cambiar,viajar,paradas=[],extras=()=>[],sectores=()=>[]){
   }
   if((e.code==='KeyG'&&$('#help').hidden)||(!modal.hidden&&['Escape','KeyP'].includes(e.code))){
    e.preventDefault();e.stopImmediatePropagation()
-   if(!e.repeat)alternar()
+   if(!e.repeat)atras()
   }else if(!modal.hidden&&!local()&&['+','=','-','ArrowDown','ArrowUp','ArrowRight','ArrowLeft','Home','/'].includes(e.key)){
    e.preventDefault();e.stopImmediatePropagation()
    if(e.key==='/')busqueda.focus()
@@ -788,5 +792,5 @@ export function mapa(p,cambiar,viajar,paradas=[],extras=()=>[],sectores=()=>[]){
    if(e.target===ultimo&&!e.shiftKey||e.target===primer&&e.shiftKey){e.preventDefault();(e.shiftKey?ultimo:primer).focus()}
   }
  },true)
- return {get marca(){return marca},indicar,abrir(){if(modal.hidden)alternar()},marcar:fijar,quitar(){fijar(null)},mando}
+ return {get marca(){return marca},indicar,abrir(volver){if(modal.hidden){alternar();alVolver=volver}},marcar:fijar,quitar(){fijar(null)},mando}
 }

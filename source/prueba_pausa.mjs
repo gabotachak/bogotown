@@ -87,8 +87,8 @@ const {arsenal}=await import('../dist/arsenal.js')
 
 // ---- El juego alrededor ----
 const hechos=[],anota=k=>(...q)=>{hechos.push([k,...q])}
-const ayuda=id('help'),estado={vida:87.4,sonido:true,volante:false}
-let encargo=null,turno=null,sala=null
+const ayuda=id('help'),estado={vida:87.4,sonido:true,volante:false,limpia:false,zoom:1}
+let encargo=null,turno=null,sala=null,hayChat=false
 const libres=[['Primer paseo','Don Hernando',5000,40],['Domicilio: almuerzo','Doña Gloria',12000,310],['Contra el reloj','Valentina',15000,1240],['Vuelta al norte','Catalina',30000,2000]]
  .map(([titulo,nombre,pago,dist],i)=>({titulo,nombre,pago,dist,x:i*10,z:-i}))
 const mapa={marca:null,abrir:anota('mapa'),marcar:anota('marcar'),quitar(){hechos.push(['quitar']);mapa.marca=null}}
@@ -97,7 +97,8 @@ const pausa=menu({
  estado:()=>estado,audio(){hechos.push(['audio']);estado.sonido=!estado.sonido},say:anota('say'),mapa,
  mision:{cartel:()=>encargo,get libres(){return 10},lista:()=>encargo?[]:libres,cancelar:anota('cancelar')},
  camello:{get activo(){return !!turno},cartel:()=>turno,alternar:anota('alternar')},
- red:{get sala(){return sala},abrir:anota('sala')}})
+ interfaz:anota('interfaz'),zoom(v){estado.zoom=v},
+ red:{get sala(){return sala},abrir:anota('sala'),get chat(){return hayChat},chatear:anota('chat')}})
 id('close').onclick=()=>{hechos.push(['pausar']);ayuda.hidden=true}
 id('reset').onclick=anota('reset')
 // Lo que hace juego.js con la hora y con las opciones de gráficos.
@@ -192,6 +193,38 @@ abrir();ir('Trabajos');assert.ok(id('menuEncargo').hidden)
 abrir();ir('En línea');assert.deepEqual(dice(),['Entrar a una sala']);assert.deepEqual(pulsar('menuSala'),['pausar','sala'])
 sala={nombre:'parche',personas:3};abrir();ir('En línea');assert.deepEqual(dice(),['Mi sala']);assert.equal(id('menuRed').textContent,'Sala parche · 3 personas')
 sala={nombre:'parche',personas:1};abrir();assert.equal(id('menuRed').textContent,'Sala parche · Todavía no hay nadie más');sala=null
+
+// Lo que venía del mando: ocultar la interfaz y el zoom del mapa en Ajustes, el chat en En línea.
+abrir();ir('Ajustes');const zoom=id('zoomMapa');zoom.focus();assert.equal(elegido(),zoom.padre)
+assert.equal(id('zoomTexto').textContent,'100 %');tecla('ArrowRight');assert.equal(estado.zoom,1.05);assert.equal(id('zoomTexto').textContent,'105 %')
+zoom.value=1.5;tecla('ArrowRight');assert.equal(estado.zoom,1.5,'no pasa del tope');zoom.value=.55;tecla('ArrowLeft');assert.equal(estado.zoom,.55);estado.zoom=1
+assert.equal(id('menuInterfaz').textContent,'Ocultar la interfaz');assert.deepEqual(pulsar('menuInterfaz'),['pausar','interfaz'])
+estado.limpia=true;abrir();assert.equal(id('menuInterfaz').textContent,'Mostrar la interfaz');estado.limpia=false
+sala={nombre:'parche',personas:2};hayChat=true;abrir();ir('En línea');assert.deepEqual(dice(),['Mi sala','Chat']);assert.deepEqual(pulsar('menuChat'),['pausar','chat'])
+sala=null;hayChat=false;abrir();ir('En línea');assert.deepEqual(dice(),['Entrar a una sala'])
+assert.ok(!id('sinMando').matches('.renglon'),'el aviso no toma el foco')
+
+// Del mapa se vuelve a la pausa, al letrero y al renglón de donde se salió.
+for(const [letrero,boton] of [['Mapa','menuMapa'],['Trabajos','menuPuntos']]){
+ abrir();ir(letrero);pulsar(boton);assert.ok(ayuda.hidden)
+ hechos.find(h=>h[0]==='mapa')[1]();assert.ok(!ayuda.hidden);assert.equal(puesto(),letrero);assert.equal(elegido(),id(boton));assert.equal(doc.activeElement,id(boton))
+}
+
+// El mando usa la misma navegación y la leyenda sólo ofrece lo que sirve.
+abrir();assert.equal(pausa.pie,'A');pausa.navegar('ArrowDown');assert.equal(pausa.pie,'C');pausa.navegar('ArrowDown');assert.equal(pausa.pie,'AC')
+pausa.navegar('KeyE');assert.equal(puesto(),'Mapa');hechos.length=0;pausa.elegir();assert.deepEqual(hechos.map(h=>h[0]),['pausar','mapa'])
+abrir();pausa.navegar('KeyQ');assert.equal(puesto(),'Ajustes','LB da la vuelta')
+const resumen=id('controles').querySelector('summary');resumen.focus();assert.equal(pausa.volver(),false,'sin nada abierto, B sale')
+pausa.elegir();assert.ok(id('controles').open);assert.match(pausa.pie,/R/)
+assert.equal(pausa.volver(),true);assert.ok(!id('controles').open);assert.equal(doc.activeElement,resumen);assert.ok(!ayuda.hidden)
+doc.activeElement=raiz;pausa.elegir();assert.ok(id('controles').open,'si el foco se perdió, A actúa sobre el renglón escogido')
+abrir()
+
+// Los controles van por grupos y con las dos versiones.
+for(const clase of ['solo-teclas','solo-mando']){
+ const grupos=id('controles').querySelector('section.'+clase).querySelectorAll('h3').map(h=>h.textContent)
+ assert.deepEqual(grupos,['A pie','En carro','Avioneta','Siempre'],clase)
+}
 
 // El ratón escoge el renglón por el que pasa. El dedo no, y tampoco mientras se arrastra la hora.
 abrir();const pasar=(n,datos)=>emitir(n,'pointermove',{pointerType:'mouse',buttons:0,...datos})
