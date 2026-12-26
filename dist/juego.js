@@ -10,6 +10,7 @@ import {superficiesSalto} from './salto.js'
 import {accion} from './accion.js'
 import {infraestructura,corte94} from './pisos.js'
 import {mirada,orientar} from './mirada.js'
+import {mando,segun,doble,glifo} from './mando.js'
 import {circular} from "./rodantes.js"
 import {anticipoTransito,transito,limpiarTransito,zonaExterior,rutaLigera,muestraLigera} from './transito.js'
 import {repartirSubidas} from './subidas.js'
@@ -66,6 +67,7 @@ import {enemigos} from './enemigos.js'
 import {sonidos} from './sonidos.js'
 import {tableroTM} from './tableroBus.js'
 import {policia} from './policia.js'
+import {radioAlVolante,tieneRadio} from './radio.js'
 import {precargaGeometria} from './precargaGeometria.js'
 import {plan} from './planificador.js'
 import {calentarFuentes} from './fuentes.js'
@@ -401,14 +403,17 @@ const horizonte=cerros(ciudad,()=>!mobile&&cargaInicial.hidden,vuelo||conAvionet
 $('#track').style.setProperty('--avance',.9)
 const view=$('#game'),cargaInicial=$('#loading')
 let keys={},fwd=0,right=0,paused=false,clean=false,stick=null,hood=false,sound=false,ac
-let raton
+let raton,joy
 const {sin,cos,hypot,abs,min,max}=Math
 let lastMsg=0,timeout,ultimoChoque=-1000
 function say(str){
  clearTimeout(timeout);let t=$('#toast');t.textContent=str;t.style.opacity=1;timeout=setTimeout(()=>t.style.opacity=0,2310)
 }
 const puedeSonar=()=>sound&&!paused&&!viajando&&!document.hidden
+const radio=radioAlVolante(document,{p,puede:puedeSonar,say,movil:mobile,contexto:()=>ac})
+$('#hud').append(radio.aviso)
 function sincronizarAudio(){
+ radio.sincronizar()
  if(!ac)return
  const activo=puedeSonar()
  if(!activo)ruidos.detenerAviso()
@@ -424,6 +429,7 @@ function audio(){
  if(sound)void ruidos.cargar()
  sincronizarAudio()
  try{localStorage.setItem('bogotown.sonido',sound?'on':'off')}catch{}
+ $('#sonidoMando').textContent=tr(sound?'Silenciar':'Activar sonido')
  $('#sound').setAttribute('aria-label',tr(sound?'Silenciar':'Activar sonido'))
  $('#wave').setAttribute('d',sound?'M16 8q4 4 0 8m3-11q7 7 0 14':'m16 10 5 5m0-5-5 5')
 }
@@ -444,8 +450,8 @@ function sonidoInicial(e){
  }
  if(sound&&ac.state!=='running')sincronizarAudio()
 }
-for(const evento of ['pointerdown','pointerup','keydown'])addEventListener(evento,sonidoInicial,true)
-function stop(){jugador?.detener();keys={};fwd=right=0;stick=null;raton?.soltar();$('#stick').style.transform='none';document.querySelectorAll('.held').forEach(b=>b.classList.remove('held'))}
+for(const evento of ['pointerdown','pointerup','keydown'])addEventListener(evento,e=>{sonidoInicial(e);radio.gesto()},true)
+function stop(){jugador?.detener();radio.cerrar();joy?.soltar();keys={};fwd=right=0;stick=null;raton?.soltar();$('#stick').style.transform='none';document.querySelectorAll('.held').forEach(b=>b.classList.remove('held'))}
 let viajando=false
 const tercera=opciones.get('camara')==='3'||opciones.get('camara')!=='1'&&
  (!inicio||zonaInicial||enCasa||paradasUrbanas.some(([clave])=>clave===remota)||paradasNorte.some(([clave])=>clave===remota)||remota==='bonnaventto'||['superficie94','salida94','puente94','panorama','quebrada','virrey','deprimido94','viaducto','pasarela','transmilenio','glorieta','paso94','diagonal92','estacion100'].includes(remota))
@@ -791,9 +797,13 @@ horaControl.oninput=()=>{
 }
 horaControl.onchange=aplicarHora
 function pause(){
- if(paused)aplicarHora()
+ if(paused){aplicarHora();$('#sinMando').hidden=true}
  else{
-  horaControl.value=horaLocal
+  // Lo que con mando sólo vive en la interfaz, repetido en la pausa.
+  $('#salaMando').hidden=!$('#abrirSala');$('#chatMando').hidden=$('#chat .abrir')?.hidden!==false
+  $('#cancelarMando').hidden=!$('#mision')?.classList.contains('activa')
+  $('#interfazMando').textContent=tr(clean?'Mostrar la interfaz':'Ocultar la interfaz')
+  horaControl.value=horaLocal;$('#zoomMando').value=escalaMini
   indicarHora(horaLocal)
  }
  mostrarFiltro()
@@ -809,6 +819,13 @@ const menuPausa=menu({pausar:pause,audio,say,mapa:navegacion,mision,camello,
  estado:()=>({vida:jugadorSalud.vida,sonido:sound,volante:!!p.seat&&!p.seat.avion}),
  // En la vista limpia no hay tablero donde abrir la sala.
  red:{get sala(){return red.sala},abrir(){if(clean)photo();red.abrir()}}})
+$('#sonidoMando').onclick=audio
+$('#interfazMando').onclick=()=>{pause();photo()}
+$('#zoomMando').oninput=e=>{escalaMini=Number(e.target.value)}
+$('#mapaMando').onclick=()=>{pause();$('#mini').click()}
+$('#salaMando').onclick=()=>{pause();if($('#enLinea').hidden)$('#abrirSala').click()}
+$('#chatMando').onclick=()=>{pause();$('#chat .abrir').click()}
+$('#cancelarMando').onclick=()=>{pause();$('#mision').click()}
 for(const cuando of ['cambio-idioma','guardar-lugar'])addEventListener(cuando,()=>{
  // En la avioneta o dentro de una casa no hay punto de calle al cual volver.
  if(p.seat?.avion||hogar.adentro||viajando)return
@@ -853,19 +870,29 @@ const botonPito=document.createElement('button')
 botonPito.className='round'
 botonPito.style.cssText='position:absolute;right:0;top:49px;width:64px;border-radius:22px;font-size:13px;font-weight:600'
 botonPito.onclick=()=>ruidos.pito(p.seat)
-if(mobile)$('#tools').append(botonPito)
+// La radio va junto al velocímetro: al lado del pito se dibuja la plata.
+if(mobile){$('#tools').append(botonPito);$('#hud').append(radio.boton)}
 function updateUI(){
  let on=!!p.seat
+ // Aquí y no sólo por cuadro: al subirse todavía es el gesto del jugador, que el celular exige para sonar.
+ radio.sincronizar()
+ const conRadio=tieneRadio(p.seat)
  botonPito.hidden=!on||!!p.seat.avion
  botonPito.textContent=p.seat?.tipo==='bike'||p.seat?.tipo==='ebike'?tr('Timbre'):tr('Pito')
  const espacio=tr('Espacio'),camara=tr('Cámara')
- const controles=on?`<kbd>W A S D</kbd><span>${tr('Conducir')}</span><kbd>C</kbd><span>${camara}</span><kbd>${espacio}</kbd><span>${tr('Frenar')}</span><kbd class="ancho">B</kbd><span class="ancho">${botonPito.textContent}</span>`:`<kbd>W A S D</kbd><span>${tr('Mover')}</span><kbd>⇧</kbd><span>${tr('Correr')}</span><kbd>${espacio}</kbd><span>${tr('Saltar')}</span><kbd class="ancho">C</kbd><span class="ancho">${camara}</span>`
- if(p.seat?.avion)$('#hint').innerHTML=`<kbd>W S</kbd><span>${tr('Potencia')}</span><kbd>A D</kbd><span>${tr('Timón')}</span><kbd>↓ ↑</kbd><span>${tr('Subir y bajar la nariz')}</span><kbd>← →</kbd><span>${tr('Alabeo')}</span><kbd>${espacio}</kbd><span>${tr('Frenos')}</span><kbd>C</kbd><span>${camara}</span>`
- else $('#hint').innerHTML=controles+(on&&raton?.activa?`<kbd>Esc</kbd><span>${tr('Pausa')}</span>`:`<kbd>${tr('Clic')}</kbd><span>${tr(on?'Mirar':'Atacar')}</span>`)
+ const controles=on?`<kbd>W A S D</kbd><span>${tr('Conducir')}</span><kbd>C</kbd><span>${camara}</span><kbd>${espacio}</kbd><span>${tr('Frenar')}</span><kbd class="ancho">B</kbd><span class="ancho">${botonPito.textContent}</span>${conRadio?`<kbd>Q</kbd><span>${tr('Radio')}</span>`:''}`:`<kbd>W A S D</kbd><span>${tr('Mover')}</span><kbd>⇧</kbd><span>${tr('Correr')}</span><kbd>${espacio}</kbd><span>${tr('Saltar')}</span><kbd class="ancho">C</kbd><span class="ancho">${camara}</span>`
+ // Cada glifo viaja con su texto; «menos» es lo que se quita primero si no cabe.
+ const punta=(boton,texto,menos)=>'<span class="par'+(menos?' menos':'')+'">'+boton.split(' ').map(glifo).join('')+texto+'</span>'
+ const teclas=p.seat?.avion?`<kbd>W S</kbd><span>${tr('Potencia')}</span><kbd>A D</kbd><span>${tr('Timón')}</span><kbd>↓ ↑</kbd><span>${tr('Subir y bajar la nariz')}</span><kbd>← →</kbd><span>${tr('Alabeo')}</span><kbd>${espacio}</kbd><span>${tr('Frenos')}</span><kbd>C</kbd><span>${camara}</span>`:controles+(on&&raton?.activa?`<kbd>Esc</kbd><span>${tr('Pausa')}</span>`:`<kbd>${tr('Clic')}</kbd><span>${tr(on?'Mirar':'Atacar')}</span>`)
+ const botones=p.seat?.avion?punta('RT LT',tr('Potencia'))+punta('L',tr('Cabeceo y alabeo'))+punta('LB RB',tr('Timón'))+punta('Y',tr('Bajar'))
+  :on?punta('RT',tr('Acelerar'))+punta('LT',tr('Frenar'))+punta('RB',tr('Freno de mano'))+punta('L3',botonPito.textContent,true)+(conRadio?punta('←',tr('Radio')):'')+punta('Y',tr('Bajar'))
+  :punta('L',tr('Mover'))+punta('A',tr('Correr'))+punta('X',tr('Saltar'))+punta('RT',tr('Atacar'))+punta('LB',tr('Arma'),true)
+ $('#hint').innerHTML=doble(teclas,botones)
  $('#action span').textContent=tr(on?'Bajar':'Subir al carro')
  document.body.classList.toggle('driving',on);$('#speed').hidden=$('#pedals').hidden=!on
 }
 updateUI()
+function panorama(){soltarVista();say(cambiarAngular()?tr('Vista panorámica'):tr('Vista normal'))}
 addEventListener('keydown',e=>{
  if(!cargaInicial.hidden)return
  if(e.code==='Escape'&&raton.escapeReciente)return
@@ -876,9 +903,10 @@ addEventListener('keydown',e=>{
  if(e.repeat)return
  if((!mobile||matchMedia('(any-pointer:fine)').matches)&&/^(Key[WASD]|Arrow(Left|Right|Up|Down))$/.test(e.code))raton.tomar()
  if(!p.seat)jugador.tecla(e.code)
+ else if(e.code==='KeyQ')radio.tecla()
  if(e.code==='KeyE'||e.code==='KeyF')use()
  if(e.code==='KeyC')switchCam()
- if(e.code==='KeyV'){soltarVista();say(cambiarAngular()?tr('Vista panorámica'):tr('Vista normal'))}
+ if(e.code==='KeyV')panorama()
  if(e.code==='KeyR'){volver()}
  if(e.code==='KeyB'&&p.seat&&!p.seat.avion)ruidos.pito(p.seat)
  if(e.code==='KeyM')audio()
@@ -888,17 +916,26 @@ addEventListener('keydown',e=>{
  if(e.code==='KeyT')alternarFiltro()
  if(e.code==='KeyL')alternarLuz()
 })
-addEventListener('keyup',e=>keys[e.code]=false)
+addEventListener('keyup',e=>{keys[e.code]=false;if(e.code==='KeyQ')radio.soltarTecla()})
 addEventListener('blur',stop)
 document.addEventListener('visibilitychange',()=>{if(document.hidden)stop();sincronizarAudio()})
 raton=mirada(view,{
  disponible:()=>!paused&&!viajando&&cargaInicial.hidden&&!document.hidden&&!gente.ocupado&&!hogar.ocupado,
  limpia:()=>clean,cambiar:updateUI,pausar:pause,
  mover(dx,dy,tactil){
+  // Con la rueda abierta el ratón elige emisora y la cámara se queda quieta.
+  if(radio.abierta)return
   soltarVista()
   orientar(p,dx,dy,tactil)
  }
 })
+joy=mando(document,{p,radio,
+ disponible:()=>cargaInicial.hidden&&!viajando,limpia:()=>clean,
+ avisar:()=>{$('#sinMando').hidden=true;say(tr('Mando conectado · Los controles están en la pausa (Menu)'))},
+ desconectado:()=>{if(!paused){pause();$('#sinMando').hidden=false}},
+ interfaz:()=>photo(),panorama,enMapa:navegacion.mando,
+ mirar:raton.rotar,atacar:jugador.gatillos,saltar:()=>jugador.tecla('Space'),arma:()=>jugador.tecla('KeyQ'),
+ usar:use,camara:switchCam,pausa:pause,mapa:()=>$('#mini').click(),camello:()=>camello.alternar(),pito:()=>ruidos.pito(p.seat)})
 const pad=$('#pad')
 let zonaPad
 function stickMove(e){
@@ -1090,6 +1127,8 @@ function tick(now){
  const inicioTick=medicionVuelo?performance.now():0
  // Desde lo alto no se distinguen carros ni peatones. Su reloj se detiene hasta bajar.
  const quieta=sinVida||!!avioneta?.lejosDeLaCalle()
+ joy.leer(dt)
+ radio.sincronizar()
  if(!paused&&!viajando){
   if(cargaInicial.hidden)plan.empezar(now)
   const medirCuadro=(midiendo||diagnostico||recorrido?.registrar)&&cargaInicial.hidden
@@ -1101,21 +1140,22 @@ function tick(now){
   if(recorrido&&cargaInicial.hidden)recorrido(larga?inicioCuadro:now)
   let gas=Number(!!(keys.KeyW||keys.ArrowUp))-Number(!!(keys.KeyS||keys.ArrowDown))
   let s=Number(!!keys.KeyD)-Number(!!keys.KeyA),turn=Number(!!keys.ArrowRight)-Number(!!keys.ArrowLeft)
-  if(gas||s||turn||fwd||right)soltarVista()
+  if(gas||s||turn||fwd||right||joy.f||joy.side)soltarVista()
   if(!p.seat)p.a+=turn*dt*1.95
-  let f=clamp(gas+(p.seat?0:fwd),-1,1),side=clamp(s+right+(p.seat?turn:0),-1,1)
+  let f=clamp(gas+(p.seat?0:fwd)+joy.f,-1,1),side=clamp(s+right+joy.side+(p.seat?turn:0),-1,1)
   if(hogar.ocupado)f=side=0
   let it=Math.ceil(dt/.016)
-  p.seat?.leer?.(keys)
+  p.seat?.leer?.(keys,joy.vuelo)
+  const freno=keys.Space||joy.freno
   if(!quieta)p.movilidad.avanzar(p,dt)
   // Incorporar las caras visibles antes de que el tráfico consulte el rojo.
   // La segunda llamada sólo procesa cambios de sectores durante este cuadro.
   lucesCruce(p)
   for(let i=0;i<it;i++){
-   if(step(dt/it,f,side,keys.Space,keys.ShiftLeft||keys.ShiftRight||(!p.seat&&hypot(fwd,right)>.91),piso,jugador.marcha)===2){
+   if(step(dt/it,f,side,freno,keys.ShiftLeft||keys.ShiftRight||joy.correr||(!p.seat&&hypot(fwd,right)>.91),piso,jugador.marcha)===2){
      if(diagnostico&&interiorMapa(p.x,p.z,9))diagnostico.espera()
      if(now-lastMsg>3300){
-      say(interiorMapa(p.x,p.z,9)?tr('Cargando la siguiente cuadra…'):tr('Límite del mapa · G para viajar'));lastMsg=now
+      say(interiorMapa(p.x,p.z,9)?tr('Cargando la siguiente cuadra…'):segun(tr('Límite del mapa · G para viajar'),tr('Límite del mapa · Cruceta ↑ para viajar')));lastMsg=now
      }
    }
    if(!quieta&&!zonaExterior(p.x,p.z))moveTraffic(dt/it,p,i===it-1)
@@ -1166,7 +1206,7 @@ function tick(now){
   circular(p,dt,zonaExterior(p.x,p.z),rutaLigera,muestraLigera,blocked,posePiloto,circuitoLigero,!cargaInicial.hidden)
   }
   if(piso.terminal.campana()&&sound&&piso.enTerminal)ruidos.campana()
-  if(sound&&!p.seat?.avion)ruidos.actualizar(dt,p,jugador.estado,f,keys.Space,traffic,hour>.55,piso.buses,entorno,piso.troncal)
+  if(sound&&!p.seat?.avion)ruidos.actualizar(dt,p,jugador.estado,f,freno,traffic,hour>.55,piso.buses,entorno,piso.troncal)
   desgasteAutos.actualizar(dt,p)
   if(!quieta){
   vida(p,dt,now,entorno)
