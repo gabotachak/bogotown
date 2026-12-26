@@ -178,4 +178,13 @@ body:has(>#rueda:not([hidden])) #hud #hint{visibility:hidden}
 @media (pointer:coarse),(max-width:730px){body.mando #hud #hint{position:fixed;left:50%;top:auto;right:auto;bottom:calc(var(--bot) + 72px);transform:translateX(-50%);max-width:50vw}}
 /* La charla ocupa todo el ancho de arriba: el botón de la sala no se le monta encima. */
 @media (pointer:coarse),(max-width:730px){body:has(#charla:not([hidden])) #hud #abrirSala{visibility:hidden}}
+/* Celular: el aviso no pisa la tarjeta de encargo o trabajo ni la pastilla de la radio. Acostado va en el hueco entre
+   el plano y la tarjeta; de pie, justo encima de la pastilla. La pastilla deja sitio para crecer. */
+@media (pointer:coarse) and (max-height:480px){
+ #hud #toast{--hueco:max(180px,100vw - 2*var(--mx) - 450px);left:calc(var(--mx) + 104px + var(--hueco)/2);top:calc(var(--top) + 44px);width:max-content;max-width:var(--hueco);padding:8px 14px;font-size:13px}
+}
+@media (pointer:coarse) and (max-height:480px) and (min-width:761px){#hud:has(#avisoRadio.visible) #toast{top:calc(var(--top) + 96px)}}
+/* Más angosto, la pastilla baja al sitio de la barra de ayuda, que espera mientras tanto. */
+@media (pointer:coarse) and (max-height:480px) and (max-width:760px){body.mando #hud:has(#avisoRadio.visible) #hint{visibility:hidden}}
+@media (max-width:610px) and (min-height:481px){#hud #toast{top:auto;bottom:calc(60% + 8px)}}
 @media(prefers-reduced-motion:reduce){#aro.baja .corazon{animation:none!important}}
