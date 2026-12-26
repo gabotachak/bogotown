@@ -12,7 +12,10 @@ const ZONA=.15,DESPIERTA=.35
 // Las fijas van con las dos versiones y el CSS muestra una. Los textos sueltos se eligen con segun().
 let usando=false
 export const segun=(teclas,botones)=>usando?botones:teclas
-export const glifo=b=>'<kbd class="solo-mando" data-b="'+b+'"></kbd>'
+// La cruceta se dibuja por CSS (index.html): sin letra que leer, necesita su nombre.
+const cruceta=b=>b==='↑'?tr('Cruceta arriba'):b==='↓'?tr('Cruceta abajo'):b==='←'?tr('Cruceta izquierda'):b==='→'?tr('Cruceta derecha'):
+ b==='↕'?tr('Cruceta arriba y abajo'):b==='↔'?tr('Cruceta izquierda y derecha'):''
+export const glifo=b=>{const n=cruceta(b);return '<kbd class="solo-mando" data-b="'+b+'"'+(n?' role="img" aria-label="'+n+'"':'')+'></kbd>'}
 export const doble=(teclas,botones)=>'<span class="solo-teclas">'+teclas+'</span><span class="solo-mando">'+botones+'</span>'
 
 // Paneles que toman el mando, del que va encima al de debajo: el panel, lo que lo cierra y el foco inicial.

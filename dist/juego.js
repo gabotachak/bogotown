@@ -1145,7 +1145,7 @@ function tick(now){
    if(step(dt/it,f,side,freno,keys.ShiftLeft||keys.ShiftRight||joy.correr||(!p.seat&&hypot(fwd,right)>.91),piso,jugador.marcha)===2){
      if(diagnostico&&interiorMapa(p.x,p.z,9))diagnostico.espera()
      if(now-lastMsg>3300){
-      say(interiorMapa(p.x,p.z,9)?tr('Cargando la siguiente cuadra…'):segun(tr('Límite del mapa · G para viajar'),tr('Límite del mapa · Cruceta ↑ para viajar')));lastMsg=now
+      say(interiorMapa(p.x,p.z,9)?tr('Cargando la siguiente cuadra…'):segun(tr('Límite del mapa · G para viajar'),tr('Límite del mapa · Cruceta arriba para viajar')));lastMsg=now
      }
    }
    if(!quieta&&!zonaExterior(p.x,p.z))moveTraffic(dt/it,p,i===it-1)

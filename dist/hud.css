@@ -168,8 +168,6 @@ body:has(>#rueda:not([hidden])) #hud #hint{visibility:hidden}
  #hud #hint kbd{-webkit-text-stroke:0;background:var(--negro);color:var(--blanco);border:2px solid var(--blanco);border-radius:6px;padding:3px 6px;font:400 max(13px,calc(15*var(--u)))/1 var(--letra)}#hud #hint .ancho{display:none}
  #hud #hint kbd[data-b]{padding:0 5px;font-weight:900;line-height:20px}#hud #hint kbd:is([data-b=A],[data-b=B],[data-b=X],[data-b=Y],[data-b=L],[data-b=R],[data-b=L3],[data-b=R3]){border-radius:50%}
  body.mando #hud #hint{gap:12px;font-size:max(16px,calc(23*var(--u)))}body.mando #hud #hint kbd[data-b]{min-width:1.5em;height:1.5em;font-size:.85em;line-height:1.3em}
- /* Las flechas no están en la letra pintada. */
- #hud #hint kbd:is([data-b="←"],[data-b="→"],[data-b="↑"],[data-b="↓"]){font:700 16px/19px system-ui,sans-serif}
  /* Los de la avioneta son más largos: suben para no tocar la velocidad. */
  body:has(#panelVuelo:not([hidden])) #hud #hint{bottom:calc(var(--bot) + 150*var(--u))}
  @media(max-width:1150px){body.driving #hud #hint{display:none}}

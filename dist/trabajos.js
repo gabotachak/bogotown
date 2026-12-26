@@ -183,7 +183,7 @@ export function trabajos({T,scene,p,altura,say,hud,gente,paradas=[],ocupado=()=>
   fase='pausa';pausa=2.6;colocar(null)
  }
  function empezar(){
-  if(!p.seat||p.seat.avion)return say(segun(tr('Súbete a un taxi, una moto o un carro para camellar (K).'),tr('Súbete a un taxi, una moto o un carro para camellar (Cruceta ↓).')))
+  if(!p.seat||p.seat.avion)return say(segun(tr('Súbete a un taxi, una moto o un carro para camellar (K).'),tr('Súbete a un taxi, una moto o un carro para camellar (Cruceta abajo).')))
   if(p.seat.salud===0)return say(tr('Este carro está averiado. Busca otro.'))
   if(ocupado())return say(tr('Termina primero la misión.'))
   if(buscado())return say(tr('Con la policía detrás nadie se te sube.'))
@@ -204,7 +204,7 @@ export function trabajos({T,scene,p,altura,say,hud,gente,paradas=[],ocupado=()=>
   if(!t){
    // Aviso para empezar: al volante, sin misión y casi quieto.
    ver=!!p.seat&&!p.seat.avion&&!ocupado()&&!buscado()&&Math.abs(p.v)<3
-   html=ver?`<b>💼 ${tr(TIPOS[tipoDe(p.seat)].nombre)}</b> · ${segun(tactil?tr('Toca para camellar'):tr('K para camellar'),tr('Cruceta ↓ para camellar'))}`:''
+   html=ver?`<b>💼 ${tr(TIPOS[tipoDe(p.seat)].nombre)}</b> · ${segun(tactil?tr('Toca para camellar'):tr('K para camellar'),tr('Cruceta abajo para camellar'))}`:''
   }else{
    const cfg=TIPOS[t],llevar=fase==='llevar'
    const resta=llevar&&limite?Math.ceil(limite-reloj):null
@@ -260,7 +260,7 @@ export function trabajos({T,scene,p,altura,say,hud,gente,paradas=[],ocupado=()=>
  api.alternar=alternar
  // Para los letreros del pórtico. Con `aviso` todavía no se trabaja: es la invitación a empezar.
  api.cartel=()=>{
-  if(!t)return panel.hidden||!p.seat?null:{aviso:true,grande:tr(TIPOS[tipoDe(p.seat)].nombre),nota:segun(tactil?tr('Toca para camellar'):tr('K para camellar'),tr('Cruceta ↓ para camellar'))}
+  if(!t)return panel.hidden||!p.seat?null:{aviso:true,grande:tr(TIPOS[tipoDe(p.seat)].nombre),nota:segun(tactil?tr('Toca para camellar'):tr('K para camellar'),tr('Cruceta abajo para camellar'))}
   const cfg=TIPOS[t],llevar=fase==='llevar',meta=llevar?destino:origen,oficio=tr(cfg.nombre)+(racha?' · '+tr('racha {n}',{n:racha}):'')
   const q={grande:'',nota:oficio,x:undefined,z:undefined,dist:0,segundos:llevar&&limite?limite-reloj:null,ganado:turno.ganado}
   if(fuera>0){q.grande=tr('Vuelve al vehículo');q.nota=tr('{n} s',{n:Math.ceil(15-fuera)});return q}
