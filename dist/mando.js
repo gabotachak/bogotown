@@ -57,7 +57,7 @@ function leyendaDe(cual){
  const foto=cual.startsWith('foto')
  return (foto?'':linea('L',tr('Mover'))+linea('RT LT',tr('Zoom')))+linea('A',tr('Elegir'))+linea('↕',tr('Destinos'))+
   linea('LB RB',tr('Vista'))+(foto?'':linea('L3',tr('Mi posición')))+
-  (cual.endsWith('Sel')?linea('X',tr('Marcar'))+linea('Y',tr('Viajar')):'')+linea('B',tr('Cerrar'))
+  (cual.endsWith('Sel')?linea('X',tr('Marcar'))+linea('Y',tr('Viajar')):'')+linea('B',tr('Volver'))
 }
 
 // Zona muerta radial, reescalada para que al salir de ella se empiece desde cero.

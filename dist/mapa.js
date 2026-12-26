@@ -1,10 +1,11 @@
-import {abreviar,rotular,reservar,distancia,colorMapa} from './cartografia.js'
+import {abreviar,rotulable,rotular,reservar,distancia,colorMapa} from './cartografia.js'
 import {interiorMapa} from './cobertura.js'
 import {bloquesPintados} from './sueloPintado.js'
 import {lejana} from './relieve.js'
 import {$,lighting,horaLocal,mobile} from './render.js'
 import {descomprimir} from './chico.js'
 import {tr} from './idioma.js'
+import {TONOS} from './hud.js'
 import {doble,glifo,segun} from './mando.js'
 const partida=['Balcony 93','Carrera 16',5.45,-140.25,-1.45,.13]
 const chico=[
@@ -33,6 +34,10 @@ const limitar=(v,a,b)=>Math.min(b,Math.max(a,v))
 const normalizar=v=>v.toLowerCase().normalize('NFD').replace(/\p{M}/gu,'').trim()
 const clave=(x,z)=>Math.floor(x/130)+','+Math.floor(z/130)
 const punto=(el,x,y)=>{el.style.left=x+'px';el.style.top=y+'px'}
+// Zonas del atlas con los tonos del minimapa: 3 es agua; 1, 2 y 4, verdes; el resto, manzana.
+const tonoZona=t=>t===3?TONOS.agua:t===1||t===2||t===4?TONOS.parque:TONOS.manzana
+// Ancho de plano para el que están pensados los saltos de zoom: en uno más ancho se ve más ciudad, no más grande.
+const BASE=640
 const crear=(tag,txt,cls)=>{
  const el=document.createElement(tag)
  if(txt!=null)el.textContent=txt
@@ -53,17 +58,17 @@ async function prepararAtlas([vias,zonas,lugares],barrios){
  fondo.width=fondo.height=2304
  g.scale(fondo.width/ancho,fondo.height/ancho)
  g.translate(mitad,mitad-medioZ)
- g.fillStyle='#203234';g.fillRect(-mitad,medioZ-mitad,ancho,ancho)
+ g.fillStyle=TONOS.fondo;g.fillRect(-mitad,medioZ-mitad,ancho,ancho)
  // El suelo pintado de pasto o tierra (sueloPintado.js) va debajo de las zonas verdes.
  const pasto=new Path2D(),tierra=new Path2D()
  for(const [x,z,c,alto] of bloquesPintados(true))(c===2?tierra:pasto).rect(x,z,16,alto)
- g.fillStyle='#3e6950';g.fill(pasto)
- g.fillStyle='#5d5140';g.fill(tierra)
+ g.fillStyle=TONOS.parque;g.fill(pasto)
+ g.fillStyle=TONOS.tierra;g.fill(tierra)
  for(const [tipo,anillo] of zonas){
   g.beginPath()
   for(const [x,z] of anillo)g.lineTo(x,z)
   g.closePath()
-  g.fillStyle=['#324044','#3e6950','#295445','#245977','#4e755f','#425353'][tipo]||'#34494a'
+  g.fillStyle=tonoZona(tipo)
   g.fill()
  }
  const incluir=interiorMapa
@@ -100,20 +105,22 @@ async function prepararAtlas([vias,zonas,lugares],barrios){
  const tc=topo.getContext('2d'),img=tc.createImageData(580,580)
  for(let j=0;j<580;j++)for(let i=0;i<580;i++){
   const x=i*ancho/580-mitad,z=j*ancho/580-mitad+medioZ,a=lejana(x,z)
-  if(a<18)continue
+  // El relieve lejano cubre de -19,2 a 14,4 km en x: más allá repite el borde en franjas, así que se desvanece.
+  const borde=limitar(Math.min(x+19200,14400-x)/1500,0,1)
+  if(a<18||!borde)continue
   const u=lejana(x+10,z)-a,v=lejana(x,z+10)-a
   const luz=limitar(.45+.045*(u+v),0,1)
   const curva=~~(a/50)!==~~((a+u)/50)||~~(a/50)!==~~((a+v)/50)
   const k=(j*580+i)*4
-  img.data[k]=19+54*luz+(curva?45:0)
-  img.data[k+1]=55+82*luz+(curva?42:0)
-  img.data[k+2]=42+51*luz+(curva?30:0)
-  img.data[k+3]=Math.min(195,3.4*(a-18))
+  img.data[k]=20+30*luz+(curva?30:0)
+  img.data[k+1]=72+92*luz+(curva?36:0)
+  img.data[k+2]=52+42*luz+(curva?24:0)
+  img.data[k+3]=borde*Math.min(195,3.4*(a-18))
  }
  tc.putImageData(img,0,0);g.drawImage(topo,-mitad,medioZ-mitad,ancho,ancho)
  g.lineCap='round';g.lineJoin='round'
  for(let i=0;i<4;i++){
-  g.strokeStyle=['#556865','#798983','#92a39e','#c3c9ba'][i]
+  g.strokeStyle=[TONOS.local,TONOS.local,TONOS.colectora,TONOS.avenida][i]
   g.lineWidth=[5.6,7.7,10,13.5][i]
   g.stroke(ejes[i])
  }
@@ -167,7 +174,7 @@ async function prepararAtlas([vias,zonas,lugares],barrios){
    }
   }
   g.save();g.translate(w/2,h/2);g.scale(s,s);g.translate(-cx,-cz)
-  g.fillStyle='#182b35';g.fillRect(cx-X-1,cz-Z-1,2*X+2,2*Z+2)
+  g.fillStyle=TONOS.fondo;g.fillRect(cx-X-1,cz-Z-1,2*X+2,2*Z+2)
   g.drawImage(topo,-mitad,medioZ-mitad,ancho,ancho)
   const zonasVistas=new Set()
   for(let i=Math.floor((cx-X)/768);i<=Math.floor((cx+X)/768);i++)
@@ -181,12 +188,12 @@ async function prepararAtlas([vias,zonas,lugares],barrios){
    g.closePath();g.fill()
   }
   for(const [tipo,r] of zonasVistas){
-   g.fillStyle=['#37454e','#23594c','#20483e','#286b8e','#306457','#39505b'][tipo]||'#34494a'
+   g.fillStyle=tonoZona(tipo)
    anillo(r)
   }
   // Las huellas ya cargadas del juego no requieren consultar más sectores.
   if(s>.26){
-   g.lineWidth=.85/s;g.strokeStyle='#172a32'
+   g.lineWidth=.85/s;g.strokeStyle=TONOS.borde
    for(const d of sectores){
     let capas=huellas.get(d)
     if(!capas){
@@ -201,14 +208,15 @@ async function prepararAtlas([vias,zonas,lugares],barrios){
      huellas.set(d,capas)
     }
     for(let i=0;i<2;i++){
-     g.fillStyle=i?'#405663':'#30434f'
+     g.fillStyle=i?TONOS.alta:TONOS.manzana
      g.fill(capas[i]);g.stroke(capas[i])
     }
    }
   }
   g.lineCap=g.lineJoin='round'
   for(let borde=1;borde>=0;borde--)for(let i=0;i<4;i++){
-   g.strokeStyle=borde?'#14252e':['#506876','#708996','#91b1ba','#c1d8d6'][i]
+   // De lejos las de barrio van en tono; de cerca, en crema como en el minimapa.
+   g.strokeStyle=borde?TONOS.orilla:i>1||s>.5?TONOS.calle:TONOS.local
    g.lineWidth=Math.max((1+i*.45)/s,[4.2,6.5,8.5,11][i])+borde*1.85/s
    g.stroke(caminos[i])
   }
@@ -274,12 +282,26 @@ const viaTraducida=(via,q)=>{const s=tr(via);return s!==via&&normalizar(s).inclu
 export function mapa(p,cambiar,viajar,paradas=[],extras=()=>[],sectores=()=>[]){
  const modal=$('#barrio'),foto=$('#vistaMapa'),list=$('#paradas'),aqui=$('#aqui')
  const panel=$('#atlas'),luz=$('#luz'),cerrar=$('#cerrarMapa'),pie=$('#columna .pie')
- modal.setAttribute('aria-label',tr('Mapa de Bogotá'))
+ modal.setAttribute('aria-label',tr('Mapa de Bogotá'));modal.tabIndex=-1
  const tabs=crear('div',null,'escalas')
  const ciudad=crear('button',tr('Mapa')),detalle=crear('button',tr('Foto de Chicó'))
  tabs.setAttribute('role','group');tabs.setAttribute('aria-label',tr('Escala del mapa'))
- const hombro=b=>{const k=crear('kbd',null,'solo-mando');k.dataset.b=b;return k}
- tabs.append(hombro('LB'),ciudad,detalle,hombro('RB'));panel.prepend(tabs)
+ tabs.append(ciudad,detalle);panel.prepend(tabs)
+ // El mapa es el letrero MAPA de la pausa abierto: la misma cabina, sin la estrella, y sus teclas abajo.
+ const cabina=$('#cabina').cloneNode(true)
+ cabina.removeAttribute('id');cabina.className='cabina'
+ cabina.querySelector('#menuLibres')?.remove();cabina.querySelector('.pistas')?.remove()
+ modal.append(cabina)
+ const pistas=crear('div',null,'pistas solo-teclas')
+ const pista=(teclas,que,cls)=>{
+  const n=crear('span',null,cls)
+  n.append(...teclas.map(t=>crear('kbd',t)),crear('b',que));pistas.append(n)
+ }
+ pista(['←','↑','↓','→'],tr('Mover'),'soloPlano');pista(['+','−'],tr('Zoom'),'soloPlano');pista(['/'],tr('Buscar'))
+ pista(['Home'],tr('Mi posición'),'soloPlano');pista(['Q','E'],tr('Cambiar letrero'))
+ // En el computador el botón de cerrar es la pista de Esc; en táctil, una × de 44 px.
+ cerrar.replaceChildren(crear('i','×'),crear('kbd','Esc'),crear('b',tr('Volver')))
+ pistas.append(cerrar);panel.append(pistas)
  const busqueda=crear('input')
  busqueda.type='search';busqueda.id='buscarVia';busqueda.placeholder=tr('Buscar lugar o vía');busqueda.autocomplete='off'
  busqueda.setAttribute('aria-label',tr('Buscar lugar o vía'))
@@ -301,15 +323,24 @@ export function mapa(p,cambiar,viajar,paradas=[],extras=()=>[],sectores=()=>[]){
  }
  controles.append(menos,mas,centrar);barraMapa.append(guia,controles)
  foto.after(barraMapa)
+ // La atribución va sobre el plano, o sobre la foto, que es más angosta.
+ foto.append(pie)
  aqui.title=tr('Tu posición')
+ // La flecha del jugador es la del minimapa.
+ aqui.innerHTML='<svg viewBox="196 188 48 58" aria-hidden="true"><path d="M220 194 238 240 220 232 202 240Z"/></svg>'
+ // La letra pintada llega después que el plano: redibujar cuando esté.
+ document.fonts?.load('400 16px "Londrina Solid"').then(()=>refrescar())
  let modo='ciudad',atlas=null,cargando=false,fallo=false,viajando=false
  let zoom=1,cx=0,cz=medioZ,arrastre=null,pendiente=0,elementos=[],destacada=-1
  const local=()=>modo==='chico'
  const mensaje=t=>{texto.hidden=!t;texto.textContent=t||''}
+ const proporcion=()=>foto.clientHeight/foto.clientWidth||1
  const centrarVista=()=>{
-  const limite=mitad-mitad/zoom
-  cx=limitar(cx,-limite,limite);cz=medioZ+limitar(cz-medioZ,-limite,limite)
+  const x=mitad/zoom,lx=Math.max(0,mitad-x),lz=Math.max(0,mitad-x*proporcion())
+  cx=limitar(cx,-lx,lx);cz=medioZ+limitar(cz-medioZ,-lz,lz)
  }
+ // Los zooms fijos, medidos sobre el ancho del plano.
+ const nivelAZoom=n=>n*BASE/(foto.clientWidth||BASE)
  const ficha=crear('div',null,'fichaAtlas'),titulo=crear('b'),dist=crear('small')
  const viajarYa=crear('button',tr('Viajar')),marcar=crear('button',tr('Marcar')),quitar=crear('button','×')
  const info=crear('div')
@@ -328,7 +359,7 @@ export function mapa(p,cambiar,viajar,paradas=[],extras=()=>[],sectores=()=>[]){
    titulo.textContent=titulo.title=nombreDe(d)
    dist.textContent=tr('{distancia} en línea recta',{distancia:distancia(Math.hypot(d[2]-p.x,d[3]-p.z))})
    marcar.innerHTML=glifo('X')+' '+(d===marca?tr('Quitar marca'):tr('Marcar'));viajarYa.innerHTML=glifo('Y')+' '+tr('Viajar')
-   if(centrar&&!local()){cx=d[2];cz=d[3];zoom=Math.max(zoom,36);centrarVista()}
+   if(centrar&&!local()){cx=d[2];cz=d[3];zoom=Math.max(zoom,nivelAZoom(36));centrarVista()}
    if(panel.scrollHeight>panel.clientHeight)ficha.scrollIntoView({block:'nearest'})
   }
   verMarca.hidden=!marca||!!elegido
@@ -370,13 +401,14 @@ export function mapa(p,cambiar,viajar,paradas=[],extras=()=>[],sectores=()=>[]){
    canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr)
   }
   g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,w,h)
+  const nivel=zoom*w/BASE
   const s=w*zoom/ancho,proyectar=local()?((x,z)=>[(x+124)*w/256,(z+267)*h/308]):((x,z)=>[w/2+(x-cx)*s,h/2+(z-cz)*s])
   let tramos=[]
   if(!local()&&atlas){
-   if(zoom>=14)tramos=atlas.detalle(g,cx,cz,w,h,s,ventana)
+   if(nivel>=14)tramos=atlas.detalle(g,cx,cz,w,h,s,ventana)
    else{
-    const src=atlas.fondo.width/ancho
-    g.drawImage(atlas.fondo,(cx+mitad-mitad/zoom)*src,(cz-medioZ+mitad-mitad/zoom)*src,ancho*src/zoom,ancho*src/zoom,0,0,w,h)
+    g.fillStyle=TONOS.fondo;g.fillRect(0,0,w,h)
+    g.drawImage(atlas.fondo,w/2-(cx+mitad)*s,h/2-(cz-medioZ+mitad)*s,ancho*s,ancho*s)
    }
    const m=[10,20,50,100,200,500,1000,2000,5000,10000].find(n=>n*s>=36)||10000
    escala.style.width=(m*s)+'px';escala.textContent=distancia(m)
@@ -386,31 +418,33 @@ export function mapa(p,cambiar,viajar,paradas=[],extras=()=>[],sectores=()=>[]){
   punto(aqui,limitar(px,9,w-9),limitar(py,9,h-9))
   aqui.style.setProperty('--rumbo',(p.a+(p.aim||0))+'rad')
   const ocupados=aqui.hidden?[]:[[px,py,17,17]]
-  if(!local())ocupados.push([22,24,15,21],[50,h-18,48,14])
+  // Lo que va encima del plano: el norte, la escala, los botones de zoom y la atribución.
+  if(!local())ocupados.push([28,30,24,28],[60,h-20,60,18],[w-80,30,80,28],[w-130,h-18,130,18])
+  if(!verMarca.hidden)ocupados.push([w/2,28,verMarca.offsetWidth/2||0,20])
   pulsables=[]
   const registrar=(x,y,d,r,nombre,ex,ez)=>pulsables.push({x,y,d,r,nombre,ex,ez})
   for(const d of new Set([elegido,marca])){
    if(!d)continue
    const [x,y]=proyectar(d[2],d[3])
    if(x<0||y<0||x>w||y>h)continue
-   g.save();g.translate(x,y);g.rotate(Math.PI/4)
-   g.fillStyle=d===marca?'#64fada':'#fff';g.strokeStyle='#103334';g.lineWidth=2.5
-   g.fillRect(-8,-8,16,16);g.strokeRect(-8,-8,16,16);g.restore()
+   g.beginPath();g.arc(x,y,10,0,Math.PI*2)
+   g.fillStyle=d===marca?'#62ffdf':'#ffe11a';g.fill()
+   g.strokeStyle=d===marca?'#092a32':'#0d0d0f';g.lineWidth=4;g.stroke()
    ocupados.push([x,y,14,14]);registrar(x,y,d,14)
   }
   g.textAlign='center';g.textBaseline='middle';g.lineJoin='round'
-  function rotulo(nombre,x,y,color,tam=11){
-   g.font='650 '+tam+'px system-ui'
-   if(!reservar(ocupados,x,y,g.measureText(nombre).width/2+3,8,w,h))return false
-   g.lineWidth=3.5;g.strokeStyle='#14252d';g.strokeText(nombre,x,y);g.fillStyle=color;g.fillText(nombre,x,y)
+  function rotulo(nombre,x,y,color,tam=15,borde='#0d0d0f'){
+   g.font='400 '+tam+'px "Londrina Solid",system-ui'
+   if(!reservar(ocupados,x,y,g.measureText(nombre).width/2+3,tam*.55,w,h))return false
+   g.lineWidth=4;g.strokeStyle=borde;g.strokeText(nombre,x,y);g.fillStyle=color;g.fillText(nombre,x,y)
    return true
   }
   // Texto que se pinta siempre, aunque pise otro rótulo (puntos clave de la misión).
   function rotuloFijo(nombre,x,y,color){
-   g.font='700 12px system-ui'
+   g.font='900 17px "Londrina Solid",system-ui'
    const m=g.measureText(nombre).width/2+4
-   x=limitar(x,m,w-m);y=limitar(y,10,h-10)
-   g.lineWidth=4;g.strokeStyle='#0d1d25';g.strokeText(nombre,x,y);g.fillStyle=color;g.fillText(nombre,x,y)
+   x=limitar(x,m,w-m);y=limitar(y,12,h-12)
+   g.lineWidth=5;g.strokeStyle='#0d0d0f';g.strokeText(nombre,x,y);g.fillStyle=color;g.fillText(nombre,x,y)
    ocupados.push([x,y,m,8])
   }
   for(const {x:ex,z:ez,nombre,color='#b05cff',clave} of extras()){
@@ -420,10 +454,10 @@ export function mapa(p,cambiar,viajar,paradas=[],extras=()=>[],sectores=()=>[]){
     // La historia y el objetivo de la misión nunca se ocultan: más grandes, con borde
     // blanco y, si quedan fuera del plano, como flecha en el borde con la distancia.
     const fuera=x<16||y<16||x>w-16||y>h-16,u=limitar(x,16,w-16),v=limitar(y,16,h-16)
-    g.save();g.translate(u,v);g.fillStyle=tono;g.strokeStyle='#fff';g.lineWidth=2.5
+    g.save();g.translate(u,v);g.fillStyle=tono;g.strokeStyle='#fffdf4';g.lineWidth=3
     if(fuera){
      g.rotate(Math.atan2(y-v,x-u));g.beginPath();g.moveTo(11,0);g.lineTo(-8,-9);g.lineTo(-8,9);g.closePath()
-    }else{g.rotate(Math.PI/4);g.beginPath();g.rect(-7,-7,14,14)}
+    }else{g.beginPath();g.arc(0,0,9,0,Math.PI*2)}
     g.fill();g.stroke();g.restore()
     ocupados.push([u,v,11,11])
     rotuloFijo(fuera?rotulado+' · '+distancia(Math.hypot(ex-p.x,ez-p.z)):rotulado,u,v+(v<40?24:-22),tono)
@@ -431,10 +465,9 @@ export function mapa(p,cambiar,viajar,paradas=[],extras=()=>[],sectores=()=>[]){
     continue
    }
    if(!reservar(ocupados,x,y,8,8,w,h))continue
-   g.save();g.translate(x,y);g.rotate(Math.PI/4)
-   g.fillStyle=tono;g.strokeStyle='#0d1d25';g.lineWidth=2
-   g.fillRect(-5,-5,10,10);g.strokeRect(-5,-5,10,10);g.restore()
-   if(local()||zoom>=18)rotulo(rotulado,x,y-23,'#f2f8fa')
+   g.beginPath();g.arc(x,y,7,0,Math.PI*2);g.fillStyle=tono;g.fill()
+   g.strokeStyle='#fffdf4';g.lineWidth=2.5;g.stroke()
+   if(local()||nivel>=18)rotulo(rotulado,x,y-23,'#fffdf4')
    if(!local()&&atlas)registrar(x,y,null,14,nombre,ex,ez)
   }
   for(const {pin,destino} of elementos){
@@ -443,19 +476,20 @@ export function mapa(p,cambiar,viajar,paradas=[],extras=()=>[],sectores=()=>[]){
    if(pin.hidden!==oculto)pin.hidden=oculto
    if(!pin.hidden){
     punto(pin,x,y)
-    if(!local()&&zoom>=20)rotulo(nombreDe(destino).split(' · ')[0],x,y-26,'#8ef5df')
+    if(!local()&&nivel>=20)rotulo(nombreDe(destino).split(' · ')[0],x,y-24,'#ffe11a')
    }
   }
   if(local()||!atlas)return
-  if(zoom<45)for(const [nombre,,x,z] of atlas.barrios){
+  if(nivel<45)for(const [nombre,,x,z] of atlas.barrios){
    const [u,v]=proyectar(x,z)
-   if(u>0&&v>0&&u<w&&v<h&&zoom>=5)rotulo(nombre.toUpperCase(),u,v,'#a9cfd1',10)
+   if(u>0&&v>0&&u<w&&v<h&&nivel>=5)rotulo(nombre.toUpperCase(),u,v,'#fffdf4',16)
   }
-  if(zoom>=14)rotular(g,tramos,proyectar,w,h,s,ocupados)
+  if(nivel>=14)rotular(g,tramos,proyectar,w,h,s,ocupados)
   else for(const {via,mejor} of atlas.calles){
-   if(ocupados.length>w*h/8100+8||mejor.tipo<2)break
+   if(ocupados.length>w*h/14000+8||mejor.tipo<2)break
+   if(!rotulable(via))continue
    const [x,y]=proyectar(mejor.x+mejor.dx/2,mejor.z+mejor.dz/2)
-   if(x>0&&y>0&&x<w&&y<h)rotulo(tr(via),x,y,'#e0e9e4')
+   if(x>0&&y>0&&x<w&&y<h)rotulo(tr(via),x,y,'#0d0d0f',15,'#fffdf4')
   }
  }
  function refrescar(){if(!pendiente)pendiente=requestAnimationFrame(dibujar)}
@@ -467,8 +501,8 @@ export function mapa(p,cambiar,viajar,paradas=[],extras=()=>[],sectores=()=>[]){
   const abrir=modal.hidden
   modal.hidden=!abrir;cambiar(abrir);sitio=null
   if(abrir){
-   panel.scrollTop=0;arrastre=null;ventana=sectores();zoom=40;cx=p.x;cz=p.z;centrarVista();tooltip.hidden=true
-   seleccionar(modo);cerrar.focus({preventScroll:true})
+   panel.scrollTop=0;arrastre=null;ventana=sectores();zoom=nivelAZoom(40);cx=p.x;cz=p.z;centrarVista();tooltip.hidden=true
+   seleccionar(modo);modal.focus({preventScroll:true})
   }else{
    arrastre=null;ventana=[];dedos.clear();$('#mini').blur()
   }
@@ -490,7 +524,8 @@ export function mapa(p,cambiar,viajar,paradas=[],extras=()=>[],sectores=()=>[]){
   }
   destacada=i
   const punto=elementos[i]?.pin
-  if(punto&&!punto.hidden)mostrarVia(parseFloat(punto.style.left),parseFloat(punto.style.top),elementos[i].destino)
+  // Un punto recién creado todavía no tiene sitio: lo pone el próximo dibujo.
+  if(punto&&!punto.hidden&&punto.style.left)mostrarVia(parseFloat(punto.style.left),parseFloat(punto.style.top),elementos[i].destino)
   else tooltip.hidden=true
  }
  function filtrar(){
@@ -579,10 +614,11 @@ export function mapa(p,cambiar,viajar,paradas=[],extras=()=>[],sectores=()=>[]){
  }
  const relativo=e=>{
   const r=foto.getBoundingClientRect()
-  return [e.clientX-r.left,e.clientY-r.top]
+  return [e.clientX-r.left-(foto.clientLeft||0),e.clientY-r.top-(foto.clientTop||0)]
  }
  function aplicarZoom(val,x=foto.clientWidth/2,y=foto.clientHeight/2){
-  const sig=limitar(val,1,160),ratio=ancho*(1/zoom-1/sig)/foto.clientWidth
+  // Alejado del todo cabe la ciudad entera, también a lo alto.
+  const sig=limitar(val,Math.min(1,proporcion()),nivelAZoom(160)),ratio=ancho*(1/zoom-1/sig)/foto.clientWidth
   cx+=(x-foto.clientWidth/2)*ratio;cz+=(y-foto.clientHeight/2)*ratio
   zoom=sig;centrarVista();tooltip.hidden=true;refrescar()
  }
@@ -599,7 +635,7 @@ export function mapa(p,cambiar,viajar,paradas=[],extras=()=>[],sectores=()=>[]){
  function mostrarVia(x,y,destino){
   tooltip.textContent=destino?nombreDe(destino):tr('Elige una vía más cercana')
   tooltip.hidden=false
-  punto(tooltip,limitar(x,100,foto.clientWidth-100),y>48?y-39:y+16)
+  punto(tooltip,limitar(x,100,foto.clientWidth-100),y>70?y-62:y+30)
  }
  const dedos=new Map()
  let pinza=null
@@ -654,7 +690,7 @@ export function mapa(p,cambiar,viajar,paradas=[],extras=()=>[],sectores=()=>[]){
   aplicarZoom(zoom*Math.exp(limitar(-delta*.003,-.55,.55)),...relativo(e))
  },{passive:false})
  mas.onclick=()=>aplicarZoom(zoom*2);menos.onclick=()=>aplicarZoom(zoom/2)
- centrar.onclick=()=>{zoom=40;cx=p.x;cz=p.z;centrarVista();seleccionarPunto(null)}
+ centrar.onclick=()=>{zoom=nivelAZoom(40);cx=p.x;cz=p.z;centrarVista();seleccionarPunto(null)}
  ciudad.onclick=()=>seleccionar('ciudad');detalle.onclick=()=>seleccionar('chico')
  inicio.onclick=()=>ir(partida)
  busqueda.oninput=()=>{seleccionarPunto(null);filtrar()}
@@ -712,7 +748,7 @@ export function mapa(p,cambiar,viajar,paradas=[],extras=()=>[],sectores=()=>[]){
    if(e.l3){centrar.onclick();alCursor(p.x,p.z);activar('cursor')}
    if(e.lx||e.ly){
     if(sitio!=='cursor')activar('cursor')
-    const paso=w*.8*dt,u=mx+e.lx*paso,v=my+e.ly*paso,X=cx,Z=cz
+    const paso=Math.min(w,h)*.8*dt,u=mx+e.lx*paso,v=my+e.ly*paso,X=cx,Z=cz
     // Cerca del borde el mapa se corre por debajo, nunca más que lo que avanzó el cursor.
     const sobra=(n,d,largo)=>d<0?Math.max(d*paso,Math.min(0,n-largo*.15)):d>0?Math.min(d*paso,Math.max(0,n-largo*.85)):0
     cx+=sobra(u,e.lx,w)*f;cz+=sobra(v,e.ly,h)*f;centrarVista()
@@ -773,6 +809,9 @@ export function mapa(p,cambiar,viajar,paradas=[],extras=()=>[],sectores=()=>[]){
   if((e.code==='KeyG'&&$('#help').hidden)||(!modal.hidden&&['Escape','KeyP'].includes(e.code))){
    e.preventDefault();e.stopImmediatePropagation()
    if(!e.repeat)atras()
+  }else if(!modal.hidden&&['KeyQ','KeyE'].includes(e.code)){
+   e.preventDefault();e.stopImmediatePropagation()
+   if(!e.repeat)seleccionar(local()?'ciudad':'chico')
   }else if(!modal.hidden&&!local()&&['+','=','-','ArrowDown','ArrowUp','ArrowRight','ArrowLeft','Home','/'].includes(e.key)){
    e.preventDefault();e.stopImmediatePropagation()
    if(e.key==='/')busqueda.focus()
@@ -789,7 +828,7 @@ export function mapa(p,cambiar,viajar,paradas=[],extras=()=>[],sectores=()=>[]){
   }else if(!modal.hidden&&e.key==='Tab'){
    const controles=Array.from(panel.querySelectorAll('button,input')).filter(el=>el.getClientRects().length)
    const primer=controles[0],ultimo=controles.at(-1)
-   if(e.target===ultimo&&!e.shiftKey||e.target===primer&&e.shiftKey){e.preventDefault();(e.shiftKey?ultimo:primer).focus()}
+   if(e.target===ultimo&&!e.shiftKey||(e.target===primer||e.target===modal)&&e.shiftKey){e.preventDefault();(e.shiftKey?ultimo:primer).focus()}
   }
  },true)
  return {get marca(){return marca},indicar,abrir(volver){if(modal.hidden){alternar();alVolver=volver}},marcar:fijar,quitar(){fijar(null)},mando}

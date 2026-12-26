@@ -6,8 +6,9 @@ import {pesos} from './arsenal.js'
 import {region,tr} from './idioma.js'
 import {escribir} from './mando.js'
 
-// Colores del mapa pequeño. El plano grande conserva los suyos.
-export const TONOS={fondo:'#2a2350',borde:'#1d1840',manzana:'#43397a',alta:'#544a92',parque:'#2fb35b',agua:'#5cc9f5',orilla:'#1d1840',calle:'#fffdf4',avenida:'#fffdf4'}
+// Colores del mapa, del pequeño y del grande (mapa.js). Los tres últimos sólo los usa el grande.
+export const TONOS={fondo:'#2a2350',borde:'#1d1840',manzana:'#43397a',alta:'#544a92',parque:'#2fb35b',agua:'#5cc9f5',orilla:'#1d1840',calle:'#fffdf4',avenida:'#fffdf4',
+ local:'#7d70c2',colectora:'#cfc7f2',tierra:'#6b4f63'}
 
 const LETRA='Londrina Solid',BORLAS=12,PASO=34,LARGO=17
 const texto=escribir

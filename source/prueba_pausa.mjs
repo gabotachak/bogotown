@@ -247,5 +247,8 @@ for(const s of ['#panel summary','.wide','#alPie','.opciones','#panel .marca','#
 assert.match(cabeza,/\.idiomas button/,'la pantalla de carga conserva los suyos')
 const pause=juego.slice(juego.indexOf('function pause()'),juego.indexOf("$('#menu').onclick"))
 assert.match(pause,/if\(paused\)menuPausa\.abrir\(\)/);assert.ok(!pause.includes('details'))
-const hoja=leer('menu.css');for(const [,k] of hoja.matchAll(/#([a-zA-Z][\w-]*)/g))if(!/^[0-9a-f]{3,8}$/i.test(k)&&!['hud','cargando'].includes(k))id(k)
+// El mapa grande comparte letreros, cabina y tabla: sus nodos viven fuera de #help.
+const delMapa=['barrio','itinerario']
+for(const k of delMapa)assert.ok(pagina.includes('id="'+k+'"'),'falta #'+k+' en index.html')
+const hoja=leer('menu.css');for(const [,k] of hoja.matchAll(/#([a-zA-Z][\w-]*)/g))if(!/^[0-9a-f]{3,8}$/i.test(k)&&!['hud','cargando',...delMapa].includes(k))id(k)
 console.log('Cinco letreros, renglones, hora, opciones, trabajos, sala, teclas y ratón del menú de pausa.')

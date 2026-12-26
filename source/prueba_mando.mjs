@@ -352,7 +352,7 @@ const [A,B,X,Y,LB,RB,LT,RT,VISTA,MENU,L3,R3,ARRIBA,ABAJO,IZQ,DER]=[0,1,2,3,4,5,6
   const clases=new Set(),hijos=[]
   const el={hidden:false,style:{setProperty(){}},dataset:{},hijos,clientWidth:400,clientHeight:400,scrollHeight:0,value:'',
    classList:{add:c=>clases.add(c),remove:c=>clases.delete(c),toggle:(c,v)=>v?clases.add(c):clases.delete(c),contains:c=>clases.has(c)},
-   setAttribute(){},append:(...h)=>hijos.push(...h),prepend:(...h)=>hijos.unshift(...h),before(){},after(){},replaceChildren(){hijos.length=0},
+   setAttribute(){},removeAttribute(){},append:(...h)=>hijos.push(...h),prepend:(...h)=>hijos.unshift(...h),before(){},after(){},replaceChildren(...h){hijos.length=0;hijos.push(...h)},cloneNode:()=>crearEl(),remove(){},
    addEventListener(){},getContext:()=>lienzo,focus(){},blur(){},scrollIntoView(){},querySelector:()=>null}
   return el
  }
@@ -360,9 +360,9 @@ const [A,B,X,Y,LB,RB,LT,RT,VISTA,MENU,L3,R3,ARRIBA,ABAJO,IZQ,DER]=[0,1,2,3,4,5,6
  const cuadros=[],doc={createElement:crearEl}
  const fuente=readFileSync(new URL('../dist/mapa.js',import.meta.url),'utf8').replace(/^import .*$/gm,'').replace(/^export /gm,'')
  const nada=()=>{}
- const mapa=new Function('$','document','window','ResizeObserver','requestAnimationFrame','devicePixelRatio','fetch','console','tr','doble','glifo','segun','mobile','horaLocal','lighting','rotular',
+ const mapa=new Function('$','document','window','ResizeObserver','requestAnimationFrame','devicePixelRatio','fetch','console','tr','doble','glifo','segun','mobile','horaLocal','lighting','rotular','TONOS',
   fuente+'\nreturn mapa')($,doc,{addEventListener:nada},class{observe(){}},f=>cuadros.push(f),1,()=>Promise.reject(Error('sin red')),{warn:nada},
-  t=>t,doble,glifo,(a)=>a,false,12,nada,nada)
+  t=>t,doble,glifo,(a)=>a,false,12,nada,nada,{})
  const p={x:0,z:0,a:0}
  const api=mapa(p,nada,nada,[['Parque','Calle 93',30,40,0,0]])
  $('#barrio').hidden=true

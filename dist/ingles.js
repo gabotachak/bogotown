@@ -789,6 +789,7 @@ export default {
  "Volver":"Back",
  "Desplazar":"Scroll",
  "Zoom":"Zoom",
+ "Buscar":"Search",
  "Destinos":"Destinations",
  "Vista":"View",
  "Mi posición":"My position",
