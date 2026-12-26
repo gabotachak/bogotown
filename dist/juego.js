@@ -542,6 +542,7 @@ const ley=policia({T,scene,p,altura,say,hud:$('#hud'),salud:jugadorSalud,enemigo
 const mision=misiones({T,scene,p,altura,say,hud:$('#hud'),gente})
 const camello=trabajos({T,scene,p,altura,say,hud:$('#hud'),gente,paradas:paradasCiudad,ocupado:()=>mision.activa,buscado:()=>ley.estrellas})
 const red=multijugador({T,scene,p,altura,piso,say,hud:$('#hud'),salud:jugadorSalud,sonar:(id,pos)=>{ruidos.disparo(id,pos);alarma(pos.x,pos.z)},liberar:stop,
+ donde:$('#tablaLinea'),menu:{abrir:()=>{if(!paused)pause();menuPausa.verLinea()},cerrar(){if(paused)pause()}},
  ir:(x,z,a,nombre)=>paused||hogar.ocupado||jugadorSalud.muerto||mision.activa?say(tr('Termina lo que estás haciendo para ir')):viajar(x,z,a,.13,nombre)})
 const mecanica=taller({hud:$('#hud'),say,gente,liberar:()=>raton?.soltar(),auto:()=>ultimoAuto,reparar:c=>desgasteAutos.reparar(c),ley,alPagar:()=>ruidos.compra()})
 const letreros=tablero({T,camera,p,altura,say,mision,camello})
@@ -814,10 +815,7 @@ $('#menu').onclick=$('#close').onclick=pause;$('#help').onclick=e=>{if(e.target=
 $('#reset').onclick=()=>{pause();volver()}
 const menuPausa=menu({pausar:pause,audio,say,mapa:navegacion,mision,camello,
  estado:()=>({vida:jugadorSalud.vida,sonido:sound,volante:!!p.seat&&!p.seat.avion,limpia:clean,zoom:escalaMini}),
- interfaz:()=>photo(),zoom:v=>{escalaMini=v},
- // En la vista limpia no hay tablero donde abrir la sala ni el chat.
- red:{get sala(){return red.sala},abrir(){if(clean)photo();red.abrir()},
-  get chat(){return $('#chat .abrir')?.hidden===false},chatear(){if(clean)photo();$('#chat .abrir').click()}}})
+ interfaz:()=>photo(),zoom:v=>{escalaMini=v}})
 for(const cuando of ['cambio-idioma','guardar-lugar'])addEventListener(cuando,()=>{
  // En la avioneta o dentro de una casa no hay punto de calle al cual volver.
  if(p.seat?.avion||hogar.adentro||viajando)return
@@ -1454,6 +1452,8 @@ function comprobarInicio(){
   $('#track').style.setProperty('--avance',1)
   apurarAutos(false);ciudad.soloBajar=false
   cargaInicial.hidden=true;cargaInicial.classList.add('visto');cargaInicial.querySelector('.idiomas')?.remove()
+  // Quien llega con una invitación entra por el letrero En línea.
+  if(opciones.has('sala')){if(!paused)pause();menuPausa.verLinea()}
   if(porteriaVisita)void hogar.visitar(visita)
   if(puerta)puerta.activa=true
   if(!silenciado)void ruidos.cargar()

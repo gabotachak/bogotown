@@ -106,7 +106,6 @@ body:has(>#rueda:not([hidden])) #hud #hint{visibility:hidden}
  #hud .round:hover{background:var(--amarillo);color:var(--negro);border-color:var(--negro)}
  #hud #abrirSala{top:calc(var(--top) + 54px);background:var(--negro);color:var(--azul);border:3px solid var(--azul);border-radius:9px;padding:5px 12px 6px;font:400 16px/1.1 var(--letra);letter-spacing:.03em}
  #hud #abrirSala:hover{background:var(--azul);color:var(--negro)}
- #hud #enLinea{top:calc(var(--top) + 98px);max-height:calc(100dvh - var(--top) - 116px - 312*var(--m));background:#0d0d0ff0;border:3px solid var(--azul);border-radius:10px}
  #hud #marcador,#hud #toast{top:calc(204*var(--u))}
  /* La radio va arriba al centro, bajo los letreros; mientras está, los demás avisos bajan un puesto. */
  #hud #avisoRadio{top:calc(204*var(--u));bottom:auto}

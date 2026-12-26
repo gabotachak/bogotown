@@ -38,7 +38,7 @@ export function escribir(nodo,texto){
 const MENUS=[
  ['#tecladoMando'],['#creditos','#creditos .cerrar','.cerrar'],['#finPartida','#finPartida button'],['#barrio','#cerrarMapa'],['#help','#close','#close'],
  ['#tienda','#tienda .salir'],['#ropa','#ropa .salir'],['#taller','#taller .salir'],['#casa','#casa .salir'],
- ['#charla','#charla .no','.si'],['#chat form','#chat .cerrar'],['#enLinea','#abrirSala','.entrar'],
+ ['#charla','#charla .no','.si'],['#chat form','#chat .cerrar'],
  ['#loading']
 ]
 const linea=(botones,texto)=>'<span>'+botones.split(' ').map(glifo).join('')+' '+texto+'</span>'
@@ -386,7 +386,8 @@ export function mando(doc,a){
   if(der.y)raiz.querySelector('#panel').scrollBy(0,der.y*900*dt)
   if(nuevo[LB]||nuevo[RB])a.menu.navegar(nuevo[LB]?'KeyQ':'KeyE')
   if(mueve)a.menu.navegar(FLECHAS[mueve])
-  if(nuevo[A])a.menu.elegir()
+  // Sobre un campo de texto A abre el teclado en pantalla.
+  if(nuevo[A]){if(doc.activeElement?.type==='text')teclado.abrir(doc.activeElement);else a.menu.elegir()}
  }
  return Object.assign(s,{salir})
 }

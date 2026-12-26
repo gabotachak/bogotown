@@ -4,17 +4,17 @@ import {arsenal,pesos} from './arsenal.js'
 import {cronometro,metros} from './hud.js'
 import {tr} from './idioma.js'
 
-export function menu({pausar,estado,audio,say,mapa,mision,camello,red,interfaz,zoom}){
+export function menu({pausar,estado,audio,say,mapa,mision,camello,interfaz,zoom}){
  const $=id=>document.getElementById(id)
  const ayuda=$('help'),letreros=[...$('senales').querySelectorAll('[role=tab]')],tablas=letreros.map(s=>$(s.getAttribute('aria-controls')))
  const encargos=[...$('tablaTrabajos').querySelectorAll('.encargo')]
  let cual=0,elegida=null,cerca=[]
  // El letrero del mapa no tiene renglones: su tabla es el plano (mapa.js).
- const MAPA=tablas.findIndex(t=>t.id==='barrio')
+ const MAPA=tablas.findIndex(t=>t.id==='barrio'),LINEA=tablas.findIndex(t=>t.id==='tablaLinea')
 
- const renglones=()=>[...tablas[cual].querySelectorAll('.renglon')].filter(r=>!r.hidden)
+ const renglones=()=>[...tablas[cual].querySelectorAll('.renglon')].filter(r=>!r.disabled&&!r.closest('[hidden]'))
  // Lo que recibe el foco: el renglón mismo, la hora, la opción puesta o el idioma puesto.
- const mando=r=>r.matches('button,a,summary')?r:r.querySelector('[type=range],:checked,[aria-pressed=true]')
+ const mando=r=>r.matches('button,a,summary')?r:r.querySelector('[type=range],:checked,[aria-pressed=true],[data-texto]')
  function resaltar(r){
   if(r===elegida)return
   elegida?.classList.remove('elegida')
@@ -31,7 +31,7 @@ export function menu({pausar,estado,audio,say,mapa,mision,camello,red,interfaz,z
    ;(enLetrero?letreros[cual]:tablas[cual]).focus({preventScroll:true});return
   }
   if(antes===MAPA)mapa.ocultar()
-  const primero=renglones()[0]
+  const lista=renglones(),primero=lista.find(r=>r.classList.contains('inicial'))??lista[0]
   if(enLetrero){resaltar(primero);letreros[cual].focus({preventScroll:true})}else escoger(primero)
  }
  function mover(d){
@@ -56,14 +56,13 @@ export function menu({pausar,estado,audio,say,mapa,mision,camello,red,interfaz,z
  const oir=()=>{const {sonido}=estado();decir('menuOido',tr(sonido?'Encendido':'Apagado'));$('menuSonido').setAttribute('aria-pressed',sonido)}
  const verZoom=v=>decir('zoomTexto',tr('{n} %',{n:Math.round(v*100)}))
  function alDia(){
-  const {vida,volante,limpia,zoom:escala}=estado(),q=mision.cartel(),turno=!q&&camello.activo?camello.cartel():null,va=q||turno,sala=red.sala
+  const {vida,volante,limpia,zoom:escala}=estado(),q=mision.cartel(),turno=!q&&camello.activo?camello.cartel():null,va=q||turno
   decir('menuPlata',pesos(arsenal.plata));decir('menuVida',tr('Vida {n}',{n:Math.round(vida)}))
   $('menuLibres').querySelector('b').textContent=mision.libres
   $('menuLibres').querySelector('small').textContent=tr(mision.libres===1?'encargo':'encargos')
   oir()
   $('zoomMapa').value=escala;verZoom(escala)
   decir('menuInterfaz',tr(limpia?'Mostrar la interfaz':'Ocultar la interfaz'))
-  $('menuChat').hidden=!red.chat
   for(const k of ['menuSeguir','menuDejar','menuEncargo'])$(k).hidden=!va
   $('menuCamellar').hidden=!!va||!volante;$('menuPuntos').hidden=!!va||volante
   if(va){
@@ -82,20 +81,16 @@ export function menu({pausar,estado,audio,say,mapa,mision,camello,red,interfaz,z
    r.querySelector('b').textContent=e.titulo
    r.querySelector('i').textContent=pesos(e.pago);r.querySelector('small').textContent=metros(e.dist)
   })
-  decir('menuSala',tr(sala?'Mi sala':'Entrar a una sala'))
-  decir('menuRed',!sala?tr('Tú y tus amigos se ven en la ciudad si entran a la misma sala.'):
-   tr('Sala {sala}',{sala:sala.nombre})+' · '+(sala.personas>1?tr('{n} personas',{n:sala.personas}):tr('Todavía no hay nadie más')))
  }
 
  // Lo que sigue en la calle cierra primero la pausa: así el aviso se ve y el juego no queda detenido.
  const enLaCalle=(id,f)=>{$(id).onclick=()=>{pausar();f?.()}}
  // Los encargos cercanos, vistos en el plano.
  $('menuPuntos').onclick=()=>{poner(MAPA);mapa.enfocar(cerca)}
- enLaCalle('menuChat',red.chatear);enLaCalle('menuInterfaz',interfaz)
+ enLaCalle('menuInterfaz',interfaz)
  $('zoomMapa').oninput=e=>{const v=Number(e.target.value);zoom(v);verZoom(v)}
  enLaCalle('menuSeguir');enLaCalle('menuCamellar',camello.alternar)
  enLaCalle('menuDejar',()=>mision.cartel()?mision.cancelar():camello.alternar())
- enLaCalle('menuSala',red.abrir)
  encargos.forEach((r,i)=>{r.onclick=()=>{
   const {nombre,titulo,x,z}=cerca[i]
   pausar();mapa.marcar([nombre,titulo,x,z])
@@ -113,7 +108,8 @@ export function menu({pausar,estado,audio,say,mapa,mision,camello,red,interfaz,z
   if(r&&r!==elegida)escoger(r)
  })
  // La navegación de la pausa: la usan el teclado y el mando (mando.js). false si la tecla no era de aquí.
- function asegurar(){if(!ayuda.contains(document.activeElement))escoger(elegida)}
+ // La sala se repinta sola: el renglón escogido puede haber desaparecido.
+ function asegurar(){if(!ayuda.contains(document.activeElement))escoger(ayuda.contains(elegida)?elegida:renglones()[0])}
  function navegar(code,repetida){
   // En el mapa las flechas son del plano (mapa.js): aquí sólo cambian de letrero.
   const enMapa=cual===MAPA
@@ -130,14 +126,20 @@ export function menu({pausar,estado,audio,say,mapa,mision,camello,red,interfaz,z
  addEventListener('keydown',e=>{
   // En el buscador del mapa las teclas son texto y Enter es suyo.
   if(ayuda.hidden||e.metaKey||e.ctrlKey||e.altKey||e.target.matches?.('[type=search]'))return
+  // En los campos de la sala pasa lo mismo, salvo ↑↓, que cambian de renglón, y Esc, que primero suelta el campo.
+  if(e.target.matches?.('[data-texto]')){
+   if(e.code==='Escape'){letreros[cual].focus({preventScroll:true});e.preventDefault();e.stopPropagation();return}
+   if(!['ArrowUp','ArrowDown'].includes(e.code))return
+  }
   if(navegar(e.code,e.repeat))e.preventDefault()
   else if(['Enter','NumpadEnter','Space'].includes(e.code))e.stopPropagation()
  },true)
 
  return {
   abrir(){$('controles').open=false;alDia();poner(0)},
-  // Minimapa, G y cruceta arriba abren la pausa directo en el mapa.
+  // Minimapa, G y cruceta arriba abren la pausa directo en el mapa; «Jugar en línea», en su letrero.
   verMapa(){poner(MAPA)},
+  verLinea(){poner(LINEA)},
   navegar,
   // El botón A.
   elegir(){asegurar();document.activeElement.click()},

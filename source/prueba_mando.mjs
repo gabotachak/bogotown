@@ -304,7 +304,7 @@ const [A,B,X,Y,LB,RB,LT,RT,VISTA,MENU,L3,R3,ARRIBA,ABAJO,IZQ,DER]=[0,1,2,3,4,5,6
 {
  const m=pagina(),{nodo,caja,leyenda}=m
  m.conectar();m.leer()
- const sala=m.panel('#enLinea'),campo=nodo({tag:'input',maxLength:5,caja:[900,100,200,30]}),entrar=nodo({clase:'entrar',caja:[900,140,200,30]})
+ const sala=m.panel('#charla'),campo=nodo({tag:'input',maxLength:5,caja:[900,100,200,30]}),entrar=nodo({clase:'si',caja:[900,140,200,30]})
  sala.poner(campo,entrar);sala.hidden=false
  let entradas=0,aceptado=0
  campo.addEventListener('input',()=>entradas++);campo.addEventListener('mando-aceptar',()=>aceptado++)

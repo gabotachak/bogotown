@@ -88,7 +88,7 @@ const {arsenal}=await import('../dist/arsenal.js')
 // ---- El juego alrededor ----
 const hechos=[],anota=k=>(...q)=>{hechos.push([k,...q])}
 const ayuda=id('help'),estado={vida:87.4,sonido:true,volante:false,limpia:false,zoom:1}
-let encargo=null,turno=null,sala=null,hayChat=false
+let encargo=null,turno=null
 const libres=[['Primer paseo','Don Hernando',5000,40],['Domicilio: almuerzo','Doña Gloria',12000,310],['Contra el reloj','Valentina',15000,1240],['Vuelta al norte','Catalina',30000,2000]]
  .map(([titulo,nombre,pago,dist],i)=>({titulo,nombre,pago,dist,x:i*10,z:-i}))
 const mapa={marca:null,mostrar:anota('mostrar'),ocultar:anota('ocultar'),enfocar:anota('enfocar'),marcar:anota('marcar')}
@@ -97,8 +97,7 @@ const pausa=menu({
  estado:()=>estado,audio(){hechos.push(['audio']);estado.sonido=!estado.sonido},say:anota('say'),mapa,
  mision:{cartel:()=>encargo,get libres(){return 10},lista:()=>encargo?[]:libres,cancelar:anota('cancelar')},
  camello:{get activo(){return !!turno},cartel:()=>turno,alternar:anota('alternar')},
- interfaz:anota('interfaz'),zoom(v){estado.zoom=v},
- red:{get sala(){return sala},abrir:anota('sala'),get chat(){return hayChat},chatear:anota('chat')}})
+ interfaz:anota('interfaz'),zoom(v){estado.zoom=v}})
 id('close').onclick=()=>{hechos.push(['pausar']);ayuda.hidden=true}
 id('reset').onclick=anota('reset')
 // Lo que hace juego.js con la hora y con las opciones de gráficos.
@@ -108,12 +107,17 @@ for(const n of ['calidad','ahorro'])raiz.querySelectorAll('[name='+n+']')[0].che
 
 const abrir=()=>{ayuda.hidden=false;pausa.abrir();hechos.length=0}
 const tecla=(code,datos={})=>{const n=doc.activeElement&&visible(doc.activeElement)?doc.activeElement:raiz,e={type:'keydown',code,key:code,target:n,preventDefault(){this.evitada=true},stopPropagation(){this.parada=true},...datos};for(const f of ventana.keydown)f(e);return e}
+// La sala la pone multijugador.js al arrancar.
+const tablaLinea=id('tablaLinea'),deSala=(tag,attrs)=>{const n=Object.assign(new Nodo(tag),{padre:tablaLinea});Object.assign(n.attrs,attrs);tablaLinea.hijos.push(n);return n}
+const fila=deSala('label',{class:'renglon campo'}),nombre=Object.assign(new Nodo('input'),{padre:fila});nombre.attrs['data-texto']='';fila.hijos.push(nombre)
+const entrar=deSala('button',{class:'renglon entrar inicial'}),salirSala=deSala('button',{class:'renglon salir'})
 const letreros=raiz.querySelectorAll('[role=tab]'),puesto=()=>{const q=letreros.filter(s=>s.getAttribute('aria-selected')==='true');assert.equal(q.length,1);return q[0].textContent}
 const tablas=raiz.querySelectorAll('[role=tabpanel]'),tabla=()=>{const q=tablas.filter(t=>!t.hidden);assert.equal(q.length,1,'una sola tabla a la vista');return q[0]}
 // En el letrero del mapa no hay renglón escogido: el foco queda en el plano.
 const enElPlano=()=>{assert.equal(tabla(),id('barrio'));assert.equal(doc.activeElement,id('barrio'))}
 const elegido=()=>{const q=raiz.querySelectorAll('.elegida');assert.equal(q.length,1,'un solo renglón escogido');assert.ok(visible(q[0])&&tabla().contains(q[0]));return q[0]}
 const renglones=()=>tabla().querySelectorAll('.renglon').filter(visible),dice=()=>renglones().map(r=>r.textContent)
+const cualEs=nombre=>letreros.findIndex(s=>s.textContent===nombre)
 const ir=nombre=>{for(let i=0;i<5&&puesto()!==nombre;i++)tecla('KeyE');assert.equal(puesto(),nombre)}
 const pulsar=k=>{hechos.length=0;const n=typeof k==='string'?id(k):k;assert.ok(visible(n),'no se ve '+n.id);n.click();return hechos.map(h=>h[0])}
 
@@ -126,7 +130,7 @@ assert.equal(id('menuLibres').textContent,'10encargos')
 for(const s of letreros){const t=id(s.getAttribute('aria-controls'));assert.equal(t.getAttribute('aria-labelledby'),s.id)}
 
 // Q y E dan la vuelta; cada letrero empieza en su primer renglón.
-const vistos=[];for(let i=0;i<5;i++){vistos.push(puesto());if(puesto()==='Mapa')enElPlano();else{assert.equal(elegido(),renglones()[0]);assert.ok(elegido().contains(doc.activeElement))}assert.ok(tecla('KeyE').evitada)}
+const vistos=[];for(let i=0;i<5;i++){vistos.push(puesto());if(puesto()==='Mapa')enElPlano();else{assert.equal(elegido(),renglones().find(r=>r.classList.contains("inicial"))??renglones()[0]);assert.ok(elegido().contains(doc.activeElement))}assert.ok(tecla('KeyE').evitada)}
 assert.deepEqual(vistos,['Jugar','Mapa','Trabajos','En línea','Ajustes']);assert.equal(puesto(),'Jugar')
 tecla('KeyQ');assert.equal(puesto(),'Ajustes');assert.deepEqual(letreros.map(s=>s.tabIndex),[-1,-1,-1,-1,0])
 tecla('KeyE',{repeat:true});assert.equal(puesto(),'Ajustes','dejar la tecla hundida no los pasa todos')
@@ -202,10 +206,18 @@ assert.equal(id('menuEncargo').textContent,'Recoge al pasajeroTaxista · 300 m �
 assert.deepEqual(pulsar('menuDejar'),['pausar','alternar']);turno=null
 abrir();ir('Trabajos');assert.ok(id('menuEncargo').hidden)
 
-// En línea.
-abrir();ir('En línea');assert.deepEqual(dice(),['Entrar a una sala']);assert.deepEqual(pulsar('menuSala'),['pausar','sala'])
-sala={nombre:'parche',personas:3};abrir();ir('En línea');assert.deepEqual(dice(),['Mi sala']);assert.equal(id('menuRed').textContent,'Sala parche · 3 personas')
-sala={nombre:'parche',personas:1};abrir();assert.equal(id('menuRed').textContent,'Sala parche · Todavía no hay nadie más');sala=null
+// En línea: la sala la pinta multijugador.js dentro de la tabla; el letrero la muestra sin pulsar nada.
+abrir();hechos.length=0;pausa.verLinea();assert.equal(puesto(),'En línea');assert.equal(tabla(),tablaLinea)
+assert.equal(doc.activeElement,entrar,'el foco inicial no es el campo ni «Salir»')
+// ↑ sube al campo; ahí las letras son letras y Enter es suyo; ↑↓ cambian de renglón y Esc lo suelta antes de salir.
+tecla('ArrowUp');assert.equal(doc.activeElement,nombre)
+for(const c of ['KeyQ','KeyE','Enter','ArrowLeft']){const e=tecla(c);assert.ok(!e.evitada&&!e.parada,c);assert.equal(puesto(),'En línea')}
+{const e=tecla('Escape');assert.ok(e.evitada&&e.parada,'Esc suelta el campo sin cerrar la pausa');assert.equal(doc.activeElement,letreros[cualEs('En línea')]);assert.ok(!tecla('Escape').parada)}
+ir('En línea');tecla('ArrowUp');tecla('ArrowDown');assert.equal(doc.activeElement,entrar)
+// La sala se repinta sola: si el renglón escogido desaparece, el mando sigue.
+for(const n of tablaLinea.hijos)if(n!==salirSala)n.padre=null
+tablaLinea.hijos=[salirSala];doc.activeElement=null;pausa.elegir();assert.equal(doc.activeElement,salirSala)
+fila.padre=entrar.padre=tablaLinea;tablaLinea.hijos=[fila,entrar,salirSala]
 
 // Lo que venía del mando: ocultar la interfaz y el zoom del mapa en Ajustes, el chat en En línea.
 abrir();ir('Ajustes');const zoom=id('zoomMapa');zoom.focus();assert.equal(elegido(),zoom.padre)
@@ -213,8 +225,6 @@ assert.equal(id('zoomTexto').textContent,'100 %');tecla('ArrowRight');assert.equ
 zoom.value=1.5;tecla('ArrowRight');assert.equal(estado.zoom,1.5,'no pasa del tope');zoom.value=.55;tecla('ArrowLeft');assert.equal(estado.zoom,.55);estado.zoom=1
 assert.equal(id('menuInterfaz').textContent,'Ocultar la interfaz');assert.deepEqual(pulsar('menuInterfaz'),['pausar','interfaz'])
 estado.limpia=true;abrir();assert.equal(id('menuInterfaz').textContent,'Mostrar la interfaz');estado.limpia=false
-sala={nombre:'parche',personas:2};hayChat=true;abrir();ir('En línea');assert.deepEqual(dice(),['Mi sala','Chat']);assert.deepEqual(pulsar('menuChat'),['pausar','chat'])
-sala=null;hayChat=false;abrir();ir('En línea');assert.deepEqual(dice(),['Entrar a una sala'])
 assert.ok(!id('sinMando').matches('.renglon'),'el aviso no toma el foco')
 
 // El mando usa la misma navegación y la leyenda sólo ofrece lo que sirve.
@@ -254,5 +264,5 @@ for(const s of ['#panel summary','.wide','#alPie','.opciones','#panel .marca','#
 assert.match(cabeza,/\.idiomas button/,'la pantalla de carga conserva los suyos')
 const pause=juego.slice(juego.indexOf('function pause()'),juego.indexOf("$('#menu').onclick"))
 assert.match(pause,/if\(paused\)menuPausa\.abrir\(\)/);assert.ok(!pause.includes('details'))
-const hoja=leer('menu.css');for(const [,k] of hoja.matchAll(/#([a-zA-Z][\w-]*)/g))if(!/^[0-9a-f]{3,8}$/i.test(k)&&!['hud','cargando'].includes(k))id(k)
+const hoja=leer('menu.css');for(const [,k] of hoja.matchAll(/#([a-zA-Z][\w-]*)/g))if(!/^[0-9a-f]{3,8}$/i.test(k)&&!['hud','cargando','enLinea'].includes(k))id(k) // #enLinea la pone multijugador.js
 console.log('Cinco letreros, renglones, hora, opciones, trabajos, sala, teclas y ratón del menú de pausa.')

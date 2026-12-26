@@ -59,7 +59,8 @@ try{
  const ctx={T,p,hud,altura:()=>0,scene:new T.Scene(),piso:{offset:0,apoyo:()=>0},say:t=>avisos.push(t)}
  const {traffic}=await import(join(tmp,'cars.js'))
  const gente=personajes(ctx),vida=salud(ctx),m=misiones({...ctx,gente})
- const red=multijugador({...ctx,salud:vida})
+ const pausa=[]
+ const red=multijugador({...ctx,salud:vida,menu:{abrir:()=>pausa.push('abrir'),cerrar:()=>pausa.push('cerrar')}})
  const panel=hud.children.find(h=>h.id==='enLinea')
  assert.equal(socket,undefined)
  assert.ok(!panel.innerHTML.includes('<prueba>'))
@@ -94,13 +95,16 @@ try{
  const recibir=texto=>socket.onmessage({data:JSON.stringify({t:'chat',de:'10',texto})})
  recibir('x'.repeat(121));assert.equal(lista.children.length,0)
  recibir('<hola>');assert.match(lista.children[0].innerHTML,/&lt;hola&gt;/)
+ // En la tabla de la pausa el mensaje ajeno queda en el historial como texto, nunca como HTML.
+ const fila=panel.querySelector('.hueco').children[0].querySelector('.historial').children.at(-1)
+ assert.equal(fila.children.at(-1).textContent,'<hola>');assert.equal(fila.innerHTML,undefined)
  socket.onmessage({data:JSON.stringify({t:'cae',de:'10'})})
  assert.equal(red.tocar(0,1,0,20,1,0),null)
  panel.querySelector('.salir').onclick()
  assert.equal(lista.children.length,0)
  assert.equal(red.puntos().length,0)
  assert.ok(!red.activo);assert.equal(red.sala,null)
- panel.hidden=true;red.abrir();assert.equal(panel.hidden,false,'el menú de pausa abre el panel')
+ hud.children.find(h=>h.id==='abrirSala').onclick();assert.equal(pausa.at(-1),'abrir','el botón de la calle abre la pausa en su letrero')
  // Entrar a una sala con alguien en el mismo punto: el recién llegado queda a la
  // vista, a unos pasos. El que ya estaba no se mueve cuando llega otro.
  const mensaje=m=>socket.onmessage({data:JSON.stringify(m)}),en=(de,x,z)=>mensaje({t:'pos',de,x,z,n:0,v:0,a:0})
