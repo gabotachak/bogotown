@@ -31,6 +31,19 @@
 #hud #vida span{font-family:var(--letra);font-weight:400;font-size:14px}#hud #vida span:first-child{color:var(--rosa)}
 #hud #vida .barra{border-color:var(--negro)}#hud #vida .barra i{background:var(--rosa)}
 #hud #toast{background:var(--negro);border:3px solid var(--amarillo);border-radius:10px;font-family:var(--letra);font-weight:400;letter-spacing:.02em}
+/* La radio (accion.css pone la forma): aquí, la letra pintada y los colores. */
+#hud #avisoRadio{background:var(--negro);border:3px solid var(--blanco);box-shadow:0 8px 18px #00000073;font-family:var(--letra);color:var(--blanco)}
+#hud #avisoRadio b{font-weight:900;letter-spacing:.01em;text-transform:uppercase}
+#hud #avisoRadio strong{font-weight:900;font-size:max(18px,2.2vmin);letter-spacing:.02em}
+#hud #avisoRadio small{font-weight:400;font-size:max(15px,1.7vmin);letter-spacing:.03em;color:#c9c8c2}
+#hud #avisoRadio.conCancion b{font-size:max(13px,1.5vmin);letter-spacing:.14em;color:var(--tinta)}
+#rueda output{font-family:var(--letra)}
+#rueda output>span{font-weight:900;letter-spacing:.01em}
+#rueda output span small{font-weight:400;letter-spacing:.02em}
+#rueda output>small b{font-weight:400;font-size:max(17px,calc(var(--r)*.1));letter-spacing:.02em}
+#rueda output>small small{font-weight:400;font-size:max(14px,calc(var(--r)*.058));color:#d8d7d0}
+/* Con la rueda abierta también estorba la barra de controles, que aquí va aparte del aviso de acción. */
+body:has(>#rueda:not([hidden])) #hud #hint{visibility:hidden}
 /* El destino que flota sobre la calle: el nodo no mide nada, sólo dice dónde. */
 #hud #meta{left:0;top:0;width:0;height:0;font-family:var(--letra);text-align:center;pointer-events:none;will-change:transform}
 #meta b{position:absolute;bottom:calc(112*var(--u));left:calc(-100*var(--u));width:calc(200*var(--u));font-size:max(20px,calc(44*var(--u)));line-height:1;font-weight:900;text-transform:uppercase;-webkit-text-stroke:calc(9*var(--u)) var(--negro);paint-order:stroke fill}
@@ -94,6 +107,11 @@
  #hud #abrirSala:hover{background:var(--azul);color:var(--negro)}
  #hud #enLinea{top:calc(var(--top) + 98px);max-height:calc(100dvh - var(--top) - 116px - 312*var(--m));background:#0d0d0ff0;border:3px solid var(--azul);border-radius:10px}
  #hud #marcador,#hud #toast{top:calc(204*var(--u))}
+ /* La radio va arriba al centro, bajo los letreros; mientras está, los demás avisos bajan un puesto. */
+ #hud #avisoRadio{top:calc(204*var(--u));bottom:auto}
+ #hud:has(#marcador:not([hidden])) #avisoRadio{top:calc(262*var(--u))}
+ #hud:has(#avisoRadio.visible) #toast{top:calc(204*var(--u) + max(72px,7vmin + 14px))}
+ #hud:has(#marcador:not([hidden])):has(#avisoRadio.visible) #toast{top:calc(262*var(--u) + max(72px,7vmin + 14px))}
  #hud #lectura:not(.prueba){top:var(--top)}
  #hud #toast{padding:calc(10*var(--u)) calc(24*var(--u)) calc(12*var(--u));border-width:calc(4*var(--u));font-size:max(17px,calc(27*var(--u)));line-height:1.15;max-width:min(62vw,calc(860*var(--u)))}
  #hud:has(#marcador:not([hidden])) #toast{top:calc(262*var(--u))}

@@ -112,6 +112,10 @@ for(const [w,h] of [[731,500],[1000,640],[1440,900],[1480,870],[1920,1080],[2560
 assert.ok(124*u(1440,900)<90,'el letrero no pasa de una décima parte de la pantalla');assert.ok(300*m(1440,900)<.28*900,'ni el mapa de un poco más de la cuarta')
 for(const f of [u,m])assert.ok(f(1920,1080)/1080<f(1440,900)/900&&f(2560,1440)/1440<f(1920,1080)/1080)
 assert.ok(29*u(731,500)>=15,'la nota del letrero se lee')
+// La pastilla de la radio va bajo los letreros, con su letra, y los demás avisos le ceden el puesto.
+assert.match(hoja,/#hud #avisoRadio\{top:calc\(204\*var\(--u\)\);bottom:auto\}/)
+assert.match(hoja,/#hud:has\(#avisoRadio\.visible\) #toast\{top:calc\(204\*var\(--u\) \+ /)
+assert.match(hoja,/#hud #avisoRadio\{[^}]*font-family:var\(--letra\)/)
 // La barra de controles se desvanece pieza por pieza: así vuelve al cambiar de contenido o de teclas a botones.
 assert.match(hoja,/#hint>\*>\*\{animation:guardar/)
 for(const k of Object.keys(nodos))assert.ok(pagina.includes('id="'+k+'"')||leer('hud.js').includes('id="'+k+'"'),'falta #'+k)
