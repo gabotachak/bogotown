@@ -4,7 +4,7 @@
 // siguen los paneles de siempre y aquí sólo se mueve la flecha del destino.
 import {pesos} from './arsenal.js'
 import {region,tr} from './idioma.js'
-import {escribir} from './mando.js'
+import {escribir} from './leyendas.js'
 
 // Colores del mapa, del pequeño y del grande (mapa.js). Los tres últimos sólo los usa el grande.
 export const TONOS={fondo:'#2a2350',borde:'#1d1840',manzana:'#43397a',alta:'#544a92',parque:'#2fb35b',agua:'#5cc9f5',orilla:'#1d1840',calle:'#fffdf4',avenida:'#fffdf4',

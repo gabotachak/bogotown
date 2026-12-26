@@ -211,3 +211,8 @@ body:has(>#rueda:not([hidden])) #hud #hint{visibility:hidden}
  body.driving #hud #speed{right:calc(var(--mx) + 340px);bottom:calc(var(--bot) + 7px)}
 }
 @media(prefers-reduced-motion:reduce){#aro.baja .corazon{animation:none!important}}
+/* En la avioneta, los avisos bajan de los instrumentos, y de la radio si está. */
+@media (min-width:611px),(max-height:480px){
+ body:has(#panelVuelo:not([hidden])) #hud #toast{top:calc(72px + min(520px,46vw)*.377)}
+ body:has(#panelVuelo:not([hidden])) #hud:has(#avisoRadio.visible) #toast{top:calc(72px + min(520px,46vw)*.377 + max(68px,7vmin))}
+}

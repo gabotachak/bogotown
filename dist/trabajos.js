@@ -14,7 +14,7 @@ import {arsenal,pesos} from './arsenal.js'
 import {calleCercana,bloqueo} from './espacio.js'
 import {interiorMapa} from './cobertura.js'
 import {tr} from './idioma.js'
-import {segun,conGlifos} from './mando.js'
+import {segun,conGlifos} from './leyendas.js'
 import {hospitalPara} from './urgencias.js'
 
 const TIPOS={
@@ -99,10 +99,10 @@ export function trabajos({T,scene,p,altura,say,hud,gente,paradas=[],ocupado=()=>
  marca.add(columna,aro);marca.visible=false;scene.add(marca)
 
  const tipoDe=c=>c.ride?'domicilio':c.taxi?'taxi':c.real==='ambulancia'?'ambulancia':'app'
- // Cómo se empieza a camellar; en la ambulancia, además, con qué suena la sirena.
+ // Cómo se empieza a camellar; en la ambulancia, además, con qué suena la sirena (sólo con teclado).
  const invitacion=c=>{
   const amb=tipoDe(c)==='ambulancia'
-  return segun(tactil?tr('Toca para camellar'):tr('K para camellar')+(amb?' · '+tr('B: sirena'):''),tr('[↓] para camellar')+(amb?' · '+tr('[L3] sirena'):''))
+  return segun(tactil?tr('Toca para camellar'):tr('K para camellar')+(amb?' · '+tr('B: sirena'):''),tr('[↓] para camellar'))
  }
  const guardar=()=>{try{localStorage.setItem(CLAVE,JSON.stringify(totales))}catch{}}
 
