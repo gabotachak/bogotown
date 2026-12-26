@@ -143,7 +143,7 @@ h2{font-size:31px;margin:0;letter-spacing:-.04em}p{margin:13px 0;line-height:1.4
 body:not(.mando) .solo-mando,body.mando .solo-teclas,body.mando .touch{display:none!important}
 body.mando,body.mando *{cursor:none!important}
 /* La barra de ayuda de los menús ocupa el sitio de la del juego. */
-body.mando:has(#leyenda:not([hidden])) :is(#dock,#hint){visibility:hidden}
+body.mando:has(#leyenda:not([hidden])) :is(#dock,#hint,#equipo,#speed){visibility:hidden}
 #tecladoMando{position:fixed;left:12px;bottom:56px;z-index:58;width:min(500px,calc(100vw - 24px));padding:10px;border-radius:10px;background:var(--negro);border:3px solid var(--blanco);box-shadow:0 8px 30px #0008;font-family:var(--letra)}
 #tecladoMando.derecha{left:auto;right:12px}#tecladoMando.arriba{bottom:auto;top:12px}
 #tecladoMando div{display:flex;gap:4px;margin-top:4px}#tecladoMando button{flex:1;min-width:0;height:38px;padding:0 4px;border-radius:7px;background:#2c2c34;font:400 19px/1 var(--letra);white-space:nowrap}
