@@ -629,9 +629,9 @@ async function aCabecera(){
  finally{avioneta.reponer();avioneta.c.subir();hood=false;uiTime=-1e4;updateUI();viajando=false;$('#loading').hidden=true;stop();sincronizarAudio()}
 }
 const prediosChico=[null,data[0]]
-const navegacion=mapa(p,estado=>{
- paused=estado;stop()
- sincronizarAudio()
+// El mapa es un letrero de la pausa: abrirlo es abrirla ahí.
+const navegacion=mapa(p,abrir=>{
+ if(abrir)verMapa();else if(paused)pause()
 },viajar,paradasCiudad,()=>enEncargo()?[...(mision.activa?mision.puntos():[]),...camello.puntos(),...red.puntos()]:[...mision.puntos(),...tienda.puntos(),...mecanica.puntos(),...vestuario.puntos(),...hogar.puntos(),...camello.puntos(),...red.puntos()],()=>[prediosChico,...ciudad.vecinas(p.x,p.z,600)])
 // De desarrollo: sólo con ?pruebas=1 salen en el menú y responden las teclas I, L y T.
 const pruebas=opciones.get('pruebas')==='1'
@@ -809,6 +809,7 @@ function pause(){
  if(paused)menuPausa.abrir()
  sincronizarAudio()
 }
+function verMapa(){if(!paused)pause();menuPausa.verMapa()}
 $('#menu').onclick=$('#close').onclick=pause;$('#help').onclick=e=>{if(e.target===$('#help'))pause()}
 $('#reset').onclick=()=>{pause();volver()}
 const menuPausa=menu({pausar:pause,audio,say,mapa:navegacion,mision,camello,

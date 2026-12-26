@@ -294,6 +294,8 @@ const [A,B,X,Y,LB,RB,LT,RT,VISTA,MENU,L3,R3,ARRIBA,ABAJO,IZQ,DER]=[0,1,2,3,4,5,6
  // Mantener repite; el stick derecho desplaza la lista.
  hechos.length=0;m.poner(ABAJO);m.leer(.1);m.leer(.4);m.leer(.1);assert.equal(hechos.length,3);m.soltar(ABAJO);m.leer()
  ejes[3]=1;m.leer(.1);assert.ok(panel.scroll>0);ejes[3]=0;m.leer()
+ // Con el mapa puesto (vive dentro de la pausa), LB y RB siguen siendo de ella: salen como Q y E.
+ {const barrio=m.panel('#barrio');barrio.hidden=false;hechos.length=0;m.toque(LB);m.toque(RB);assert.deepEqual(hechos,['KeyQ','KeyE']);barrio.hidden=true;m.leer()}
  // B retrocede un nivel y en el primero sale; Menu sale de una.
  abierta=true;m.toque(B);assert.equal(r.pausa,undefined);m.toque(B);assert.equal(r.pausa,1);m.toque(MENU);assert.equal(r.pausa,2)
 }
@@ -364,7 +366,9 @@ const [A,B,X,Y,LB,RB,LT,RT,VISTA,MENU,L3,R3,ARRIBA,ABAJO,IZQ,DER]=[0,1,2,3,4,5,6
   fuente+'\nreturn mapa')($,doc,{addEventListener:nada},class{observe(){}},f=>cuadros.push(f),1,()=>Promise.reject(Error('sin red')),{warn:nada},
   t=>t,doble,glifo,(a)=>a,false,12,nada,nada,{})
  const p={x:0,z:0,a:0}
- const api=mapa(p,nada,nada,[['Parque','Calle 93',30,40,0,0]])
+ // Abrir y cerrar son los de la pausa: aquí, los nodos y lo que ella haría.
+ const pedidos=[]
+ const api=mapa(p,abrir=>{pedidos.push(abrir);$('#barrio').hidden=$('#help').hidden=!abrir;if(abrir)api.mostrar()},nada,[['Parque','Calle 93',30,40,0,0]])
  $('#barrio').hidden=true
  $('#mini').onclick()
  const e={lx:0,ly:0,rx:0,ry:0,zoom:0,dx:0,dy:0,escribir:nada}
@@ -383,13 +387,11 @@ const [A,B,X,Y,LB,RB,LT,RT,VISTA,MENU,L3,R3,ARRIBA,ABAJO,IZQ,DER]=[0,1,2,3,4,5,6
  const [mx]=mira(),dist=aqui()[0]-mx
  paso({zoom:1})
  cerca(mira()[0],mx);cerca(aqui()[0]-mx,dist*Math.exp(.18),'zoom anclado')
- // Abierto desde la pausa, B regresa a ella; el botón Menu sale a la calle, y abierto de otra forma no regresa.
- let vueltas=0
- const volver=()=>vueltas++
+ // B sale a la calle; con algo elegido primero lo suelta. El botón Menu sale de una.
  paso({menu:1});assert.ok($('#barrio').hidden)
- api.abrir(volver);paso({});paso({b:1});assert.ok($('#barrio').hidden);assert.equal(vueltas,1)
- api.abrir(volver);paso({});paso({menu:1});assert.equal(vueltas,1)
- $('#mini').onclick();paso({});paso({b:1});assert.equal(vueltas,1)
+ $('#mini').onclick();assert.equal(pedidos.at(-1),true);paso({});paso({b:1});assert.ok($('#barrio').hidden);assert.equal(pedidos.at(-1),false)
+ $('#mini').onclick();paso({});paso({a:1});assert.ok(!$('#barrio').hidden)
+ $('#mini').onclick();paso({});paso({menu:1});assert.ok($('#barrio').hidden)
 }
 
 // --- Ningún texto con tecla se queda sin versión de mando -----------------------------------
@@ -406,7 +408,7 @@ const [A,B,X,Y,LB,RB,LT,RT,VISTA,MENU,L3,R3,ARRIBA,ABAJO,IZQ,DER]=[0,1,2,3,4,5,6
  }
  assert.deepEqual(sueltos,[],'textos con tecla sin versión de mando')
  const pagina=readFileSync(new URL('index.html',dist),'utf8')
- const cuerpo=pagina.slice(pagina.indexOf('<body')).replace(/<section class="solo-teclas">[\s\S]*?<\/section>|<div class="pistas solo-teclas">.*/g,'')
+ const cuerpo=pagina.slice(pagina.indexOf('<body')).replace(/<section class="solo-teclas">[\s\S]*?<\/section>|<div class="pistas solo-teclas[^"]*">.*/g,'')
  for(const k of cuerpo.match(/<kbd[^>]*>/g))assert.ok(/data-b=|solo-teclas|<kbd>Esc/.test(k),'tecla sin versión de mando: '+k)
 }
 // La cruceta no lleva letra: se anuncia con su nombre, en el juego y en la lista de controles.

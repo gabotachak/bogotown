@@ -9,6 +9,8 @@ export function menu({pausar,estado,audio,say,mapa,mision,camello,red,interfaz,z
  const ayuda=$('help'),letreros=[...$('senales').querySelectorAll('[role=tab]')],tablas=letreros.map(s=>$(s.getAttribute('aria-controls')))
  const encargos=[...$('tablaTrabajos').querySelectorAll('.encargo')]
  let cual=0,elegida=null,cerca=[]
+ // El letrero del mapa no tiene renglones: su tabla es el plano (mapa.js).
+ const MAPA=tablas.findIndex(t=>t.id==='barrio')
 
  const renglones=()=>[...tablas[cual].querySelectorAll('.renglon')].filter(r=>!r.hidden)
  // Lo que recibe el foco: el renglón mismo, la hora, la opción puesta o el idioma puesto.
@@ -20,9 +22,15 @@ export function menu({pausar,estado,audio,say,mapa,mision,camello,red,interfaz,z
  }
  function escoger(r){resaltar(r);mando(r).focus({preventScroll:true})}
  function poner(i,enLetrero){
+  const antes=cual
   cual=(i+letreros.length)%letreros.length
   letreros.forEach((s,k)=>{const si=k===cual;s.setAttribute('aria-selected',si);s.tabIndex=si?0:-1;tablas[k].hidden=!si})
   $('panel').scrollTop=0
+  if(cual===MAPA){
+   if(antes!==MAPA)mapa.mostrar()
+   ;(enLetrero?letreros[cual]:tablas[cual]).focus({preventScroll:true});return
+  }
+  if(antes===MAPA)mapa.ocultar()
   const primero=renglones()[0]
   if(enLetrero){resaltar(primero);letreros[cual].focus({preventScroll:true})}else escoger(primero)
  }
@@ -46,17 +54,13 @@ export function menu({pausar,estado,audio,say,mapa,mision,camello,red,interfaz,z
 
  const decir=(id,t)=>{$(id).textContent=t}
  const oir=()=>{const {sonido}=estado();decir('menuOido',tr(sonido?'Encendido':'Apagado'));$('menuSonido').setAttribute('aria-pressed',sonido)}
- function verMarca(){
-  $('menuMarca').hidden=!mapa.marca
-  if(mapa.marca)decir('menuMarcado',tr(mapa.marca[0]))
- }
  const verZoom=v=>decir('zoomTexto',tr('{n} %',{n:Math.round(v*100)}))
  function alDia(){
   const {vida,volante,limpia,zoom:escala}=estado(),q=mision.cartel(),turno=!q&&camello.activo?camello.cartel():null,va=q||turno,sala=red.sala
   decir('menuPlata',pesos(arsenal.plata));decir('menuVida',tr('Vida {n}',{n:Math.round(vida)}))
   $('menuLibres').querySelector('b').textContent=mision.libres
   $('menuLibres').querySelector('small').textContent=tr(mision.libres===1?'encargo':'encargos')
-  oir();verMarca()
+  oir()
   $('zoomMapa').value=escala;verZoom(escala)
   decir('menuInterfaz',tr(limpia?'Mostrar la interfaz':'Ocultar la interfaz'))
   $('menuChat').hidden=!red.chat
@@ -85,11 +89,8 @@ export function menu({pausar,estado,audio,say,mapa,mision,camello,red,interfaz,z
 
  // Lo que sigue en la calle cierra primero la pausa: así el aviso se ve y el juego no queda detenido.
  const enLaCalle=(id,f)=>{$(id).onclick=()=>{pausar();f?.()}}
- // Del mapa se vuelve a la pausa, al letrero y al renglón de donde se salió.
- for(const id of ['menuMapa','menuPuntos'])$(id).onclick=()=>{
-  const letrero=cual
-  pausar();mapa.abrir(()=>{pausar();poner(letrero);escoger($(id))})
- }
+ // Los encargos cercanos, vistos en el plano.
+ $('menuPuntos').onclick=()=>{poner(MAPA);mapa.enfocar(cerca)}
  enLaCalle('menuChat',red.chatear);enLaCalle('menuInterfaz',interfaz)
  $('zoomMapa').oninput=e=>{const v=Number(e.target.value);zoom(v);verZoom(v)}
  enLaCalle('menuSeguir');enLaCalle('menuCamellar',camello.alternar)
@@ -100,7 +101,6 @@ export function menu({pausar,estado,audio,say,mapa,mision,camello,red,interfaz,z
   pausar();mapa.marcar([nombre,titulo,x,z])
   say(tr('{nombre} quedó en el mapa',{nombre}))
  }})
- $('menuMarca').onclick=()=>{mapa.quitar();verMarca();escoger(renglones()[0])}
  $('menuSonido').onclick=()=>{audio();oir()}
  $('controles').addEventListener('toggle',()=>{if($('controles').open)$('panel').scrollTop=$('controles').offsetTop})
  letreros.forEach((s,i)=>{s.onclick=()=>poner(i)})
@@ -115,9 +115,12 @@ export function menu({pausar,estado,audio,say,mapa,mision,camello,red,interfaz,z
  // La navegación de la pausa: la usan el teclado y el mando (mando.js). false si la tecla no era de aquí.
  function asegurar(){if(!ayuda.contains(document.activeElement))escoger(elegida)}
  function navegar(code,repetida){
-  asegurar()
+  // En el mapa las flechas son del plano (mapa.js): aquí sólo cambian de letrero.
+  const enMapa=cual===MAPA
+  if(!enMapa)asegurar()
   const letrero=letreros.includes(document.activeElement),lado={ArrowLeft:-1,ArrowRight:1}[code],alto={ArrowUp:-1,ArrowDown:1}[code]
   if(code==='KeyQ'||code==='KeyE'){if(!repetida)poner(cual+(code==='KeyE'?1:-1))}
+  else if(enMapa){if(!letrero||!lado)return false;poner(cual+lado,true)}
   else if(alto){if(letrero)escoger(elegida);else mover(alto)}
   else if(lado){if(letrero)poner(cual+lado,true);else cambiar(elegida,lado)}
   else return false
@@ -125,13 +128,16 @@ export function menu({pausar,estado,audio,say,mapa,mision,camello,red,interfaz,z
  }
  // En captura: Enter también abre el chat de la sala, y aquí sólo debe activar el renglón. Esc y P siguen hasta juego.js.
  addEventListener('keydown',e=>{
-  if(ayuda.hidden||e.metaKey||e.ctrlKey||e.altKey)return
+  // En el buscador del mapa las teclas son texto y Enter es suyo.
+  if(ayuda.hidden||e.metaKey||e.ctrlKey||e.altKey||e.target.matches?.('[type=search]'))return
   if(navegar(e.code,e.repeat))e.preventDefault()
   else if(['Enter','NumpadEnter','Space'].includes(e.code))e.stopPropagation()
  },true)
 
  return {
   abrir(){$('controles').open=false;alDia();poner(0)},
+  // Minimapa, G y cruceta arriba abren la pausa directo en el mapa.
+  verMapa(){poner(MAPA)},
   navegar,
   // El botón A.
   elegir(){asegurar();document.activeElement.click()},

@@ -2,7 +2,7 @@ import {abreviar,rotulable,rotular,reservar,distancia,colorMapa} from './cartogr
 import {interiorMapa} from './cobertura.js'
 import {bloquesPintados} from './sueloPintado.js'
 import {lejana} from './relieve.js'
-import {$,lighting,horaLocal,mobile} from './render.js'
+import {$,horaLocal,mobile} from './render.js'
 import {descomprimir} from './chico.js'
 import {tr} from './idioma.js'
 import {TONOS} from './hud.js'
@@ -38,6 +38,8 @@ const punto=(el,x,y)=>{el.style.left=x+'px';el.style.top=y+'px'}
 const tonoZona=t=>t===3?TONOS.agua:t===1||t===2||t===4?TONOS.parque:TONOS.manzana
 // Ancho de plano para el que están pensados los saltos de zoom: en uno más ancho se ve más ciudad, no más grande.
 const BASE=640
+// El encuadre de «toda la ciudad», más ceñido que los datos: de Guaymaral a Usme.
+const CIUDAD={x:-3500,z:3000,alto:33000}
 const crear=(tag,txt,cls)=>{
  const el=document.createElement(tag)
  if(txt!=null)el.textContent=txt
@@ -106,16 +108,16 @@ async function prepararAtlas([vias,zonas,lugares],barrios){
  for(let j=0;j<580;j++)for(let i=0;i<580;i++){
   const x=i*ancho/580-mitad,z=j*ancho/580-mitad+medioZ,a=lejana(x,z)
   // El relieve lejano cubre de -19,2 a 14,4 km en x: más allá repite el borde en franjas, así que se desvanece.
-  const borde=limitar(Math.min(x+19200,14400-x)/1500,0,1)
+  const borde=limitar(Math.min(x+19200,14400-x,z-medioZ+mitad,medioZ+mitad-z)/5000,0,1)
   if(a<18||!borde)continue
   const u=lejana(x+10,z)-a,v=lejana(x,z+10)-a
   const luz=limitar(.45+.045*(u+v),0,1)
   const curva=~~(a/50)!==~~((a+u)/50)||~~(a/50)!==~~((a+v)/50)
   const k=(j*580+i)*4
-  img.data[k]=20+30*luz+(curva?30:0)
-  img.data[k+1]=72+92*luz+(curva?36:0)
-  img.data[k+2]=52+42*luz+(curva?24:0)
-  img.data[k+3]=borde*Math.min(195,3.4*(a-18))
+  img.data[k]=30+22*luz+(curva?12:0)
+  img.data[k+1]=38+48*luz+(curva?14:0)
+  img.data[k+2]=68+26*luz+(curva?14:0)
+  img.data[k+3]=borde*Math.min(230,4*(a-18))
  }
  tc.putImageData(img,0,0);g.drawImage(topo,-mitad,medioZ-mitad,ancho,ancho)
  g.lineCap='round';g.lineJoin='round'
@@ -223,7 +225,7 @@ async function prepararAtlas([vias,zonas,lugares],barrios){
   g.restore()
   return vistos
  }
- return {fondo,lugares,calles,proyectar,barrios,detalle}
+ return {fondo,ejes,lugares,calles,proyectar,barrios,detalle}
 }
 
 function nombreVia(v){
@@ -282,32 +284,13 @@ const viaTraducida=(via,q)=>{const s=tr(via);return s!==via&&normalizar(s).inclu
 export function mapa(p,cambiar,viajar,paradas=[],extras=()=>[],sectores=()=>[]){
  const modal=$('#barrio'),foto=$('#vistaMapa'),list=$('#paradas'),aqui=$('#aqui')
  const panel=$('#atlas'),luz=$('#luz'),cerrar=$('#cerrarMapa'),pie=$('#columna .pie')
- modal.setAttribute('aria-label',tr('Mapa de Bogotá'));modal.tabIndex=-1
- const tabs=crear('div',null,'escalas')
- const ciudad=crear('button',tr('Mapa')),detalle=crear('button',tr('Foto de Chicó'))
- tabs.setAttribute('role','group');tabs.setAttribute('aria-label',tr('Escala del mapa'))
- tabs.append(ciudad,detalle);panel.prepend(tabs)
- // El mapa es el letrero MAPA de la pausa abierto: la misma cabina, sin la estrella, y sus teclas abajo.
- const cabina=$('#cabina').cloneNode(true)
- cabina.removeAttribute('id');cabina.className='cabina'
- cabina.querySelector('#menuLibres')?.remove();cabina.querySelector('.pistas')?.remove()
- modal.append(cabina)
- const pistas=crear('div',null,'pistas solo-teclas')
- const pista=(teclas,que,cls)=>{
-  const n=crear('span',null,cls)
-  n.append(...teclas.map(t=>crear('kbd',t)),crear('b',que));pistas.append(n)
- }
- pista(['←','↑','↓','→'],tr('Mover'),'soloPlano');pista(['+','−'],tr('Zoom'),'soloPlano');pista(['/'],tr('Buscar'))
- pista(['Home'],tr('Mi posición'),'soloPlano');pista(['Q','E'],tr('Cambiar letrero'))
- // En el computador el botón de cerrar es la pista de Esc; en táctil, una × de 44 px.
- cerrar.replaceChildren(crear('i','×'),crear('kbd','Esc'),crear('b',tr('Volver')))
- pistas.append(cerrar);panel.append(pistas)
  const busqueda=crear('input')
  busqueda.type='search';busqueda.id='buscarVia';busqueda.placeholder=tr('Buscar lugar o vía');busqueda.autocomplete='off'
  busqueda.setAttribute('aria-label',tr('Buscar lugar o vía'))
  list.before(busqueda)
- const barra=crear('div',null,'accionesAtlas'),inicio=crear('button',tr('Volver al inicio'))
- luz.before(barra);barra.append(inicio,luz)
+ const barra=crear('div',null,'accionesAtlas'),inicio=crear('button',tr('Volver al inicio')),quitarMarca=crear('button',tr('Quitar marca'))
+ quitarMarca.hidden=true
+ luz.before(barra);barra.append(inicio,luz,quitarMarca)
  const canvas=crear('canvas'),g=canvas.getContext('2d'),pines=crear('div',null,'puntosAtlas')
  const texto=crear('div',null,'estadoAtlas'),tooltip=crear('div',null,'viaAtlas')
  const escala=crear('span'),flecha=crear('span','N','norteAtlas')
@@ -321,7 +304,11 @@ export function mapa(p,cambiar,viajar,paradas=[],extras=()=>[],sectores=()=>[]){
  for(const [b,etiqueta] of [[mas,tr('Acercar')],[menos,tr('Alejar')],[centrar,tr('Centrar en mi posición')]]){
   b.title=etiqueta;b.setAttribute('aria-label',etiqueta)
  }
- controles.append(menos,mas,centrar);barraMapa.append(guia,controles)
+ controles.append(menos,mas,centrar)
+ // La foto aérea es otra vista del mismo plano; en el celular la lista se despliega sobre él.
+ const vista=crear('button',null,'vistaAtlas'),verLista=crear('button',tr('Lugares'),'verLista')
+ verLista.setAttribute('aria-expanded','false');cerrar.textContent='×'
+ barraMapa.append(guia,vista,verLista,controles,cerrar)
  foto.after(barraMapa)
  // La atribución va sobre el plano, o sobre la foto, que es más angosta.
  foto.append(pie)
@@ -335,9 +322,11 @@ export function mapa(p,cambiar,viajar,paradas=[],extras=()=>[],sectores=()=>[]){
  const local=()=>modo==='chico'
  const mensaje=t=>{texto.hidden=!t;texto.textContent=t||''}
  const proporcion=()=>foto.clientHeight/foto.clientWidth||1
+ const minimo=()=>proporcion()*ancho/CIUDAD.alto
  const centrarVista=()=>{
+  if(zoom<=minimo()*1.01){cx=CIUDAD.x;cz=CIUDAD.z;return}
   const x=mitad/zoom,lx=Math.max(0,mitad-x),lz=Math.max(0,mitad-x*proporcion())
-  cx=limitar(cx,-lx,lx);cz=medioZ+limitar(cz-medioZ,-lz,lz)
+  cx=lx?limitar(cx,-lx,lx):CIUDAD.x;cz=medioZ+limitar(cz-medioZ,-lz,lz)
  }
  // Los zooms fijos, medidos sobre el ancho del plano.
  const nivelAZoom=n=>n*BASE/(foto.clientWidth||BASE)
@@ -356,8 +345,10 @@ export function mapa(p,cambiar,viajar,paradas=[],extras=()=>[],sectores=()=>[]){
   d=marcaDelCruce(d,marca)
   elegido=d;tooltip.hidden=true;ficha.hidden=!d
   if(d){
-   titulo.textContent=titulo.title=nombreDe(d)
-   dist.textContent=tr('{distancia} en línea recta',{distancia:distancia(Math.hypot(d[2]-p.x,d[3]-p.z))})
+   // Como en la lista: el lugar arriba y el barrio con la distancia.
+   const [lugar,...barrio]=nombreDe(d).split(' · ')
+   titulo.textContent=lugar;titulo.title=nombreDe(d)
+   dist.textContent=[...barrio,tr('{distancia} en línea recta',{distancia:distancia(Math.hypot(d[2]-p.x,d[3]-p.z))})].join(' · ')
    marcar.innerHTML=glifo('X')+' '+(d===marca?tr('Quitar marca'):tr('Marcar'));viajarYa.innerHTML=glifo('Y')+' '+tr('Viajar')
    if(centrar&&!local()){cx=d[2];cz=d[3];zoom=Math.max(zoom,nivelAZoom(36));centrarVista()}
    if(panel.scrollHeight>panel.clientHeight)ficha.scrollIntoView({block:'nearest'})
@@ -369,14 +360,16 @@ export function mapa(p,cambiar,viajar,paradas=[],extras=()=>[],sectores=()=>[]){
   marca=d;ultimoMetro=-1
   miniTexto.innerHTML=rotuloMini
   verMarca.textContent=d?'◎  '+nombreDe(d):''
+  quitarMarca.hidden=!d
   seleccionarPunto(null)
  }
  marcar.onclick=()=>{
   if(elegido===marca)fijar(null)
-  else if(elegido){fijar(elegido);alternar()}
+  else if(elegido){fijar(elegido);cambiar(false)}
  }
  verMarca.onclick=()=>{if(local())seleccionar('ciudad');seleccionarPunto(marca,true)}
  quitar.onclick=()=>seleccionarPunto(null)
+ quitarMarca.onclick=()=>fijar(null)
  viajarYa.onclick=()=>ir(elegido)
  function indicar(ctx,s){
   const x=marca[2]-p.x,z=marca[3]-p.z,d=Math.hypot(x,z)
@@ -393,7 +386,7 @@ export function mapa(p,cambiar,viajar,paradas=[],extras=()=>[],sectores=()=>[]){
  }
  function dibujar(){
   pendiente=0
-  if(modal.hidden)return
+  if(!aLaVista())return
   const w=foto.clientWidth,h=foto.clientHeight
   if(!w||!h)return
   const dpr=Math.min(devicePixelRatio||1,2)
@@ -409,6 +402,13 @@ export function mapa(p,cambiar,viajar,paradas=[],extras=()=>[],sectores=()=>[]){
    else{
     g.fillStyle=TONOS.fondo;g.fillRect(0,0,w,h)
     g.drawImage(atlas.fondo,w/2-(cx+mitad)*s,h/2-(cz-medioZ+mitad)*s,ancho*s,ancho*s)
+    // De lejos las avenidas se pierden en el fondo: se trazan encima, con un grueso de pantalla.
+    if(nivel<9){
+     g.save();g.translate(w/2-cx*s,h/2-cz*s);g.scale(s,s)
+     g.lineCap=g.lineJoin='round'
+     for(const [i,color,grueso] of [[2,TONOS.colectora,.8],[3,TONOS.avenida,1.7]]){g.strokeStyle=color;g.lineWidth=grueso/s;g.stroke(atlas.ejes[i])}
+     g.restore()
+    }
    }
    const m=[10,20,50,100,200,500,1000,2000,5000,10000].find(n=>n*s>=36)||10000
    escala.style.width=(m*s)+'px';escala.textContent=distancia(m)
@@ -493,25 +493,30 @@ export function mapa(p,cambiar,viajar,paradas=[],extras=()=>[],sectores=()=>[]){
   }
  }
  function refrescar(){if(!pendiente)pendiente=requestAnimationFrame(dibujar)}
- // Desde la pausa: al volver atrás (B, Esc, ×) se regresa a ella. Marcar, viajar y el botón Menu salen a la calle.
- let alVolver=null
- function atras(){const volver=alVolver;alternar();volver?.()}
- function alternar(){
-  alVolver=null
-  const abrir=modal.hidden
-  modal.hidden=!abrir;cambiar(abrir);sitio=null
-  if(abrir){
-   panel.scrollTop=0;arrastre=null;ventana=sectores();zoom=nivelAZoom(40);cx=p.x;cz=p.z;centrarVista();tooltip.hidden=true
-   seleccionar(modo);modal.focus({preventScroll:true})
-  }else{
-   arrastre=null;ventana=[];dedos.clear();$('#mini').blur()
-  }
+ // El mapa está a la vista cuando la pausa está puesta en su letrero (menu.js). cambiar(true) la abre ahí y cambiar(false) la cierra.
+ const aLaVista=()=>!modal.hidden&&!$('#help').hidden
+ function mostrar(){
+  sitio=null;arrastre=pinza=null;dedos.clear();tooltip.hidden=true;ventana=sectores()
+  seleccionar(modo);zoom=nivelAZoom(40);cx=p.x;cz=p.z;centrarVista();panel.scrollTop=0
+ }
+ function ocultar(){
+  arrastre=pinza=null;dedos.clear();ventana=[];tooltip.hidden=true;$('#mini').blur()
+ }
+ // Centrado entre el jugador y lo que interesa (los encargos cercanos, desde Trabajos).
+ function enfocar(puntos){
+  if(local())seleccionar('ciudad')
+  const xs=[p.x,...puntos.map(q=>q.x)],zs=[p.z,...puntos.map(q=>q.z)]
+  const x0=Math.min(...xs),x1=Math.max(...xs),z0=Math.min(...zs),z1=Math.max(...zs)
+  const w=foto.clientWidth,h=foto.clientHeight
+  cx=(x0+x1)/2;cz=(z0+z1)/2
+  zoom=limitar(ancho/w*Math.min(w/((x1-x0)*1.3||1),h/((z1-z0)*1.3||1)),minimo(),nivelAZoom(40))
+  centrarVista();refrescar()
  }
  async function ir(destino){
   if(viajando||!destino)return
   const [,,x,z,a,pitch,tablero]=destino
   viajando=true
-  if(!modal.hidden)alternar()
+  if(aLaVista())cambiar(false)
   try{await viajar(x,z,a,pitch,nombreDe(destino),false,tablero)}
   finally{viajando=false}
  }
@@ -552,8 +557,8 @@ export function mapa(p,cambiar,viajar,paradas=[],extras=()=>[],sectores=()=>[]){
   tooltip.hidden=true;list.replaceChildren();pines.replaceChildren();list.scrollTop=0;destacada=-1
   elementos=coincidencias.map(([destino,idx],i)=>{
    const nombre=nombreDe(destino),via=zonaDe(destino),num=idx===-1?'↗':String(idx+1)
-   const op=crear('button')
-   op.append(crear('span',num),crear('b',nombre),crear('small',via));op.title=nombre+' · '+via
+   const op=crear('button'),[lugar,...barrio]=nombre.split(' · ')
+   op.append(crear('span',num),crear('b',lugar),crear('small',[...barrio,via].join(' · ')));op.title=nombre+' · '+via
    op.onclick=()=>seleccionarPunto(destino,true)
    list.append(op)
    const pin=crear('button',local()?num:'','pin')
@@ -595,21 +600,22 @@ export function mapa(p,cambiar,viajar,paradas=[],extras=()=>[],sectores=()=>[]){
   }catch(e){fallo=true;console.warn('Atlas',e)}
   finally{
    cargando=false
-   if(!modal.hidden&&!local()){mensaje(fallo?tr('Mapa no disponible'):'');filtrar()}
+   if(aLaVista()&&!local()){mensaje(fallo?tr('Mapa no disponible'):'');filtrar()}
   }
  }
  function seleccionar(tipo){
   seleccionarPunto(null)
   modo=tipo
   panel.dataset.escala=modo;tooltip.hidden=true
-  ciudad.setAttribute('aria-pressed',!local());detalle.setAttribute('aria-pressed',local())
+  vista.innerHTML='<kbd class="solo-teclas">F</kbd>'+glifo('R3')+' '+(local()?tr('Mapa'):tr('Foto de Chicó'))
   foto.style.backgroundImage=local()?'url(ortofoto.webp)':''
   guia.innerHTML=local()?tr('Selecciona una parada'):doble(tr('Arrastra o toca una vía'),tr('Elige una vía o una parada'))
   controles.hidden=escala.hidden=flecha.hidden=local()
   busqueda.value='';busqueda.placeholder=local()?tr('Buscar parada'):tr('Lugar, vía o cruce (11 con 82)')
   pie.innerHTML=local()?tr('Foto aérea: SDP / IDECA'):'© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> · Catastro Bogotá'
   mensaje(local()||atlas?'':tr('Cargando vías…'))
-  if(!local()&&!atlas)cargar()
+  // Se baja un momento después: pasar de largo por el letrero no debe trabar la pausa.
+  if(!local()&&!atlas)setTimeout(()=>{if(aLaVista())cargar()},200)
   filtrar()
  }
  const relativo=e=>{
@@ -617,8 +623,7 @@ export function mapa(p,cambiar,viajar,paradas=[],extras=()=>[],sectores=()=>[]){
   return [e.clientX-r.left-(foto.clientLeft||0),e.clientY-r.top-(foto.clientTop||0)]
  }
  function aplicarZoom(val,x=foto.clientWidth/2,y=foto.clientHeight/2){
-  // Alejado del todo cabe la ciudad entera, también a lo alto.
-  const sig=limitar(val,Math.min(1,proporcion()),nivelAZoom(160)),ratio=ancho*(1/zoom-1/sig)/foto.clientWidth
+  const sig=limitar(val,minimo(),nivelAZoom(160)),ratio=ancho*(1/zoom-1/sig)/foto.clientWidth
   cx+=(x-foto.clientWidth/2)*ratio;cz+=(y-foto.clientHeight/2)*ratio
   zoom=sig;centrarVista();tooltip.hidden=true;refrescar()
  }
@@ -691,7 +696,9 @@ export function mapa(p,cambiar,viajar,paradas=[],extras=()=>[],sectores=()=>[]){
  },{passive:false})
  mas.onclick=()=>aplicarZoom(zoom*2);menos.onclick=()=>aplicarZoom(zoom/2)
  centrar.onclick=()=>{zoom=nivelAZoom(40);cx=p.x;cz=p.z;centrarVista();seleccionarPunto(null)}
- ciudad.onclick=()=>seleccionar('ciudad');detalle.onclick=()=>seleccionar('chico')
+ const alternarVista=()=>{seleccionar(local()?'ciudad':'chico');sitio=null}
+ vista.onclick=alternarVista
+ verLista.onclick=()=>verLista.setAttribute('aria-expanded',panel.classList.toggle('abierta'))
  inicio.onclick=()=>ir(partida)
  busqueda.oninput=()=>{seleccionarPunto(null);filtrar()}
  busqueda.onkeydown=e=>{
@@ -702,12 +709,10 @@ export function mapa(p,cambiar,viajar,paradas=[],extras=()=>[],sectores=()=>[]){
    destacar(i);elementos[i].op.scrollIntoView({block:'nearest'})
   }
  }
- $('#mini').onclick=alternar;cerrar.onclick=atras
+ $('#mini').onclick=()=>cambiar(true);cerrar.onclick=()=>cambiar(false)
  // ---- Mando: un cursor propio sobre el mapa y un solo sitio activo a la vez ----
  const cursor=crear('span',null,'cursorAtlas solo-mando')
  foto.append(cursor)
- // Lo que se recorre a los lados; «marca» sólo cuando hay una puesta.
- const ANILLO=['lista','inicio','luz','marca']
  let mx=0,my=0,sitio=null,fila=0,visto=''
  function alCursor(x,z){
   const w=foto.clientWidth,h=foto.clientHeight,s=w*zoom/ancho
@@ -718,6 +723,7 @@ export function mapa(p,cambiar,viajar,paradas=[],extras=()=>[],sectores=()=>[]){
   cursor.hidden=local();cursor.classList.toggle('inactivo',sitio!=='cursor')
   inicio.classList.toggle('foco-mando',sitio==='inicio');luz.classList.toggle('foco-mando',sitio==='luz')
   verMarca.classList.toggle('foco-mando',sitio==='marca');busqueda.classList.toggle('foco-mando',sitio==='busqueda')
+  quitarMarca.classList.toggle('foco-mando',sitio==='quitar')
   if(sitio==='busqueda')busqueda.focus({preventScroll:true});else busqueda.blur()
   if(sitio!=='lista'){destacar(-1);return}
   tooltip.hidden=true
@@ -729,17 +735,16 @@ export function mapa(p,cambiar,viajar,paradas=[],extras=()=>[],sectores=()=>[]){
  busqueda.addEventListener('mando-aceptar',()=>{fila=0;if(elementos.length)activar('lista')})
  // Una vez por cuadro con el mapa abierto. Devuelve qué leyenda corresponde.
  function mando(dt,e){
-  if(modal.hidden)return
+  if(!aLaVista())return
   if(sitio===null){fila=0;alCursor(p.x,p.z);activar(local()?'lista':'cursor')}
-  if(e.menu){alternar();return}
+  if(e.menu){cambiar(false);return}
+  // B suelta primero la selección o el buscador; sin ninguno, sale a la calle.
   if(e.b){
-   if(!elegido){atras();return}
-   seleccionarPunto(null)
+   if(elegido)seleccionarPunto(null)
+   else if(sitio==='busqueda')activar(local()?'lista':'cursor')
+   else{cambiar(false);return}
   }
-  if(e.lb&&local()||e.rb&&!local()){
-   seleccionar(local()?'ciudad':'chico')
-   fila=0;alCursor(p.x,p.z);activar(local()?'lista':'cursor')
-  }
+  if(e.r3){alternarVista();fila=0;alCursor(p.x,p.z);activar(local()?'lista':'cursor')}
   // Marcar y viajar piden una selección: nunca de un solo toque.
   if(elegido&&e.x){marcar.onclick();return}
   if(elegido&&e.y){viajarYa.onclick();return}
@@ -766,14 +771,16 @@ export function mapa(p,cambiar,viajar,paradas=[],extras=()=>[],sectores=()=>[]){
    else{if(sitio==='lista')fila=(fila+e.dy+n)%n;activar('lista')}
   }
   if(e.dx){
-   const largo=verMarca.hidden?3:4
-   activar(sitio==='cursor'?'lista':ANILLO[(Math.max(0,ANILLO.indexOf(sitio))+e.dx+largo)%largo])
+   // Lo que se recorre a los lados; «marca» y «quitar» sólo cuando hay una puesta.
+   const anillo=['lista','inicio','luz',...verMarca.hidden?[]:['marca'],...quitarMarca.hidden?[]:['quitar']]
+   activar(sitio==='cursor'?'lista':anillo[(Math.max(0,anillo.indexOf(sitio))+e.dx+anillo.length)%anillo.length])
   }
   if(e.a){
    if(sitio==='busqueda')e.escribir(busqueda)
    else if(sitio==='inicio')inicio.onclick()
    else if(sitio==='luz')luz.onclick()
    else if(sitio==='marca')verMarca.onclick()
+   else if(sitio==='quitar'){quitarMarca.onclick();activar('lista')}
    else if(sitio==='lista'){
     if(elementos[fila]){
      elementos[fila].op.onclick();alCursor(elegido[2],elegido[3])
@@ -795,24 +802,40 @@ export function mapa(p,cambiar,viajar,paradas=[],extras=()=>[],sectores=()=>[]){
  }
  const mostrarHora=()=>{luz.textContent=horaLocal>=16?tr('Ver de día'):tr('Ver al atardecer')}
  mostrarHora()
- luz.onclick=()=>{lighting(horaLocal>=16?12:17);mostrarHora()}
- modal.onclick=e=>{if(e.target===modal)atras()}
+ // Por el control de Ajustes: si no, la pausa devolvería la hora vieja al cerrarse (juego.js).
+ luz.onclick=()=>{
+  const control=$('#hora'),h=horaLocal>=16?12:17
+  control.value=h
+  control.dispatchEvent(new Event('input'));control.dispatchEvent(new Event('change'))
+  mostrarHora()
+ }
+ modal.onclick=e=>{if(e.target===modal||e.target===panel)cambiar(false)}
  new ResizeObserver(refrescar).observe(foto)
  window.addEventListener('keydown',e=>{
   // Con el teclado en pantalla abierto, la tecla es para el campo: la recoge mando.js.
   if(e.metaKey||e.ctrlKey||e.altKey||e.target.closest?.('#tecladoMando'))return
-  const escribiendo=!modal.hidden&&e.target===busqueda
+  const escribiendo=aLaVista()&&e.target===busqueda
+  // Esc suelta primero la selección o el buscador; sin ninguno sigue hasta juego.js, que cierra la pausa. P cierra siempre.
+  if(e.code==='Escape'&&aLaVista()&&(elegido||escribiendo)){
+   e.preventDefault();e.stopImmediatePropagation()
+   if(e.repeat)return
+   if(elegido)seleccionarPunto(null)
+   else{busqueda.value='';filtrar();modal.focus({preventScroll:true})}
+   return
+  }
   if(escribiendo&&e.code!=='Escape'&&e.key!=='Tab'){
    if(e.code==='KeyP')e.stopImmediatePropagation()
    return
   }
-  if((e.code==='KeyG'&&$('#help').hidden)||(!modal.hidden&&['Escape','KeyP'].includes(e.code))){
+  // Las flechas sobre un letrero siguen cambiando de letrero.
+  const letrero=e.target.getAttribute?.('role')==='tab'&&e.key.startsWith('Arrow')
+  if(e.code==='KeyG'&&($('#help').hidden||aLaVista())){
    e.preventDefault();e.stopImmediatePropagation()
-   if(!e.repeat)atras()
-  }else if(!modal.hidden&&['KeyQ','KeyE'].includes(e.code)){
+   if(!e.repeat)cambiar($('#help').hidden)
+  }else if(aLaVista()&&e.code==='KeyF'){
    e.preventDefault();e.stopImmediatePropagation()
-   if(!e.repeat)seleccionar(local()?'ciudad':'chico')
-  }else if(!modal.hidden&&!local()&&['+','=','-','ArrowDown','ArrowUp','ArrowRight','ArrowLeft','Home','/'].includes(e.key)){
+   if(!e.repeat)alternarVista()
+  }else if(aLaVista()&&!local()&&!letrero&&['+','=','-','ArrowDown','ArrowUp','ArrowRight','ArrowLeft','Home','/'].includes(e.key)){
    e.preventDefault();e.stopImmediatePropagation()
    if(e.key==='/')busqueda.focus()
    else if(e.key==='Home')centrar.click()
@@ -823,13 +846,9 @@ export function mapa(p,cambiar,viajar,paradas=[],extras=()=>[],sectores=()=>[]){
     cz+=paso*((e.key==='ArrowDown')-(e.key==='ArrowUp'))
     centrarVista();tooltip.hidden=true;refrescar()
    }
-  }else if(!modal.hidden&&e.code.startsWith('Digit')&&Number(e.key)&&!e.repeat){
+  }else if(aLaVista()&&e.code.startsWith('Digit')&&Number(e.key)&&!e.repeat){
    e.stopImmediatePropagation();elementos.find(r=>r.idx===Number(e.key)-1)?.op.click()
-  }else if(!modal.hidden&&e.key==='Tab'){
-   const controles=Array.from(panel.querySelectorAll('button,input')).filter(el=>el.getClientRects().length)
-   const primer=controles[0],ultimo=controles.at(-1)
-   if(e.target===ultimo&&!e.shiftKey||(e.target===primer||e.target===modal)&&e.shiftKey){e.preventDefault();(e.shiftKey?ultimo:primer).focus()}
   }
  },true)
- return {get marca(){return marca},indicar,abrir(volver){if(modal.hidden){alternar();alVolver=volver}},marcar:fijar,quitar(){fijar(null)},mando}
+ return {get marca(){return marca},indicar,mostrar,ocultar,enfocar,marcar:fijar,mando}
 }

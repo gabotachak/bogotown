@@ -36,7 +36,7 @@ export function escribir(nodo,texto){
 
 // Paneles que toman el mando, del que va encima al de debajo: el panel, lo que lo cierra y el foco inicial.
 const MENUS=[
- ['#tecladoMando'],['#creditos','#creditos .cerrar','.cerrar'],['#finPartida','#finPartida button'],['#help','#close','#close'],['#barrio','#cerrarMapa'],
+ ['#tecladoMando'],['#creditos','#creditos .cerrar','.cerrar'],['#finPartida','#finPartida button'],['#barrio','#cerrarMapa'],['#help','#close','#close'],
  ['#tienda','#tienda .salir'],['#ropa','#ropa .salir'],['#taller','#taller .salir'],['#casa','#casa .salir'],
  ['#charla','#charla .no','.si'],['#chat form','#chat .cerrar'],['#enLinea','#abrirSala','.entrar'],
  ['#loading']
@@ -56,7 +56,7 @@ function leyendaDe(cual){
  if(cual==='teclado')return linea('A',tr('Elegir'))+linea('X',tr('Borrar'))+linea('Y',tr('Espacio'))+linea('Menu',tr('Aceptar'))+linea('B',tr('Cerrar'))
  const foto=cual.startsWith('foto')
  return (foto?'':linea('L',tr('Mover'))+linea('RT LT',tr('Zoom')))+linea('A',tr('Elegir'))+linea('↕',tr('Destinos'))+
-  linea('LB RB',tr('Vista'))+(foto?'':linea('L3',tr('Mi posición')))+
+  linea('R3',tr('Vista'))+(foto?'':linea('L3',tr('Mi posición')))+
   (cual.endsWith('Sel')?linea('X',tr('Marcar'))+linea('Y',tr('Viajar')):'')+linea('B',tr('Volver'))
 }
 
@@ -71,7 +71,7 @@ export function mando(doc,a){
  const ventana=doc.defaultView,p=a.p
  // px, py: dónde estaba la palanca la última vez que contó como entrada.
  const izq={x:0,y:0,px:0,py:0},der={x:0,y:0,px:0,py:0},vuelo={gas:0,timon:0,cabeceo:0,alabeo:0,freno:false}
- const mapa={lx:0,ly:0,rx:0,ry:0,zoom:0,dx:0,dy:0,a:0,b:0,x:0,y:0,lb:0,rb:0,l3:0,menu:0}
+ const mapa={lx:0,ly:0,rx:0,ry:0,zoom:0,dx:0,dy:0,a:0,b:0,x:0,y:0,l3:0,r3:0,menu:0}
  // antes: botón hundido. bloqueado: se ignora hasta soltarlo. nuevo: se hundió en este cuadro.
  // heredado: venía hundido al abrirse el menú.
  const antes=new Uint8Array(17),bloqueado=new Uint8Array(17),nuevo=new Uint8Array(17),heredado=new Uint8Array(17)
@@ -185,7 +185,8 @@ export function mando(doc,a){
   for(let i=0;i<MENUS.length;i++){
    const raiz=doc.querySelector(MENUS[i][0])
    // Con la interfaz oculta, lo que vive en ella no se ve.
-   if(raiz&&!raiz.hidden&&!(a.limpia()&&raiz.closest('#hud'))){enMenu(MENUS[i],raiz,g,dt);return}
+   // El mapa vive dentro de la pausa: cuenta sólo si ella también está a la vista.
+   if(raiz&&!raiz.hidden&&!raiz.closest('[hidden]')&&!(a.limpia()&&raiz.closest('#hud'))){enMenu(MENUS[i],raiz,g,dt);return}
   }
   if(menu)salir()
   jugar(g,dt)
@@ -307,11 +308,13 @@ export function mando(doc,a){
   else if(hacia&&(sostenido+=dt,(espera-=dt)<=0)){mueve=hacia;espera=enMapa&&sostenido>1.5?.03:.09}
   if(!usando)return
   if(enMapa){
+   // LB y RB siguen cambiando de letrero.
+   if(a.menu&&(nuevo[LB]||nuevo[RB])){a.menu.navegar(nuevo[LB]?'KeyQ':'KeyE');return}
    mapa.lx=izq.x;mapa.ly=izq.y;mapa.rx=der.x;mapa.ry=der.y
    mapa.zoom=gatillo(g,RT,heredado)-gatillo(g,LT,heredado)
    mapa.dy=abs(mueve)===2?mueve/2:0;mapa.dx=abs(mueve)===1?mueve:0
    mapa.a=nuevo[A];mapa.b=nuevo[B];mapa.x=nuevo[X];mapa.y=nuevo[Y]
-   mapa.lb=nuevo[LB];mapa.rb=nuevo[RB];mapa.l3=nuevo[L3];mapa.menu=nuevo[MENU]
+   mapa.l3=nuevo[L3];mapa.r3=nuevo[R3];mapa.menu=nuevo[MENU]
    leyenda(a.enMapa(dt,mapa)||null)
    return
   }

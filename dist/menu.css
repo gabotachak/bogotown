@@ -1,12 +1,10 @@
 /* Menú de pausa: la calle vista desde adentro de la buseta, con los letreros en el pórtico y la tabla de ruta colgada.
    Las medidas van en --u, el píxel del diseño de 1440 × 900 que define hud.css, igual que la letra y los colores. */
-body:has(#help:not([hidden]),#barrio:not([hidden])) #hud{visibility:hidden}
+body:has(#help:not([hidden])) #hud{visibility:hidden}
 /* El menú se lee quieto: va más grande que el tablero, sin llenar la ventana. */
-/* El mapa grande (#barrio, atlas.css) es su letrero MAPA abierto: comparte medidas, cabina, letreros y tabla. */
-#help{z-index:2}
-#help,#barrio{--u:clamp(.54px,.2px + .58*min(100vw/1440,100dvh/900),1.3px);font-family:var(--letra);color:var(--blanco);
+#help{--u:clamp(.54px,.2px + .58*min(100vw/1440,100dvh/900),1.3px);z-index:2;font-family:var(--letra);color:var(--blanco);
  --alto:calc(84*var(--u));--primero:calc(122*var(--u));--rotulo:calc(68*var(--u));--titular:calc(110*var(--u));--cifra:calc(46*var(--u));--letrita:calc(27*var(--u));--borde:calc(30*var(--u))}
-#help svg,.cabina svg{width:auto;height:auto;stroke:none}
+#help svg{width:auto;height:auto;stroke:none}
 
 /* ---- Tabla de ruta ---- */
 #panel,#itinerario{position:relative;box-sizing:border-box;width:100%;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;cursor:default;background:var(--negro);border:calc(9*var(--u)) solid var(--blanco);border-radius:calc(10*var(--u));box-shadow:0 calc(26*var(--u)) calc(50*var(--u)) #0000008c;scrollbar-color:#6b6b75 var(--negro);scrollbar-width:thin}
@@ -31,7 +29,6 @@ body:has(#help:not([hidden]),#barrio:not([hidden])) #hud{visibility:hidden}
 #horaTexto{min-width:4.1em;text-align:center;font-variant-numeric:tabular-nums}
 #zoomTexto{min-width:2.9em;text-align:center;font-variant-numeric:tabular-nums}
 #panel small{font:400 var(--letrita)/1.2 var(--letra);letter-spacing:.01em;text-transform:none;color:var(--blanco)}#panel .elegida small{color:inherit}
-#menuMarcado{overflow:hidden;text-overflow:ellipsis}
 
 /* La hora es la franja del día: noche, amanecer, tarde y otra vez noche. */
 #hora{--dia:linear-gradient(90deg,#0f1a3d,#1d2f66 21%,#f29b6b 26%,#6fc1f2 34%,#7cc8f5 64%,#f58b4c 74%,#4a2f6b 80%,#0f1a3d)}
@@ -78,22 +75,26 @@ body:has(#help:not([hidden]),#barrio:not([hidden])) #hud{visibility:hidden}
 /* El aviso de que se cayó el mando. */
 #panel .nota.alerta{border-top:0;background:#c81e24;font-weight:900;text-transform:uppercase}
 
+/* El letrero del mapa: en vez de la tabla colgada, el plano y su lista ocupan el parabrisas (atlas.css). */
+#help:has(#barrio:not([hidden])) :is(#colgada,#menuLibres,.pistas:not(.delMapa)){display:none}
+#help:not(:has(#barrio:not([hidden]))) .delMapa{display:none}
+
 /* ---- Letreros ---- */
-:is(#senales,.escalas){display:flex}
-:is(#senales,.escalas) button{position:relative;display:flex;align-items:center;justify-content:space-between;background:#0a4a31;color:#d5e2da;font:900 calc(48*var(--u))/1 var(--letra);letter-spacing:0;text-transform:uppercase;white-space:nowrap}
-:is(#senales,.escalas) button:not([aria-selected=true],[aria-pressed=true]):hover{background:#0b6b41;color:var(--blanco)}
-:is(#senales,.escalas) :is([aria-selected=true],[aria-pressed=true]){background:#0b6b41;color:var(--blanco)}
-:is(#senales,.escalas) button:focus-visible{box-shadow:0 0 0 3px var(--negro),0 0 0 7px var(--azul)}
+#senales{display:flex}
+#senales button{position:relative;display:flex;align-items:center;justify-content:space-between;background:#0a4a31;color:#d5e2da;font:900 calc(48*var(--u))/1 var(--letra);letter-spacing:0;text-transform:uppercase;white-space:nowrap}
+#senales button:not([aria-selected=true]):hover{background:#0b6b41;color:var(--blanco)}
+#senales [aria-selected=true]{background:#0b6b41;color:var(--blanco)}
+#senales button:focus-visible{box-shadow:0 0 0 3px var(--negro),0 0 0 7px var(--azul)}
 #cubo{margin:0;line-height:1;color:var(--blanco)}#menuPlata{font-weight:900;color:var(--verde)}
 
 /* ---- Computador: adentro de la buseta ---- */
 @media (min-width:731px) and (pointer:fine),(min-width:731px) and (pointer:none){
  #help{--izq:max(84*var(--u),50vw - 636*var(--u));overflow:hidden}
  #pausaTitulo{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
- :is(#cabina,.cabina),:is(#cabina,.cabina)>*{position:absolute;pointer-events:none}:is(#cabina,.cabina){inset:0;z-index:2}
- :is(#cabina,.cabina) .marco{inset:0;width:100%;height:100%;fill:#17171b}:is(#cabina,.cabina) .filo{fill:none;stroke:#3b3b43;stroke-width:8}
+ #cabina,#cabina>*{position:absolute;pointer-events:none}#cabina{inset:0;z-index:2}
+ #cabina .marco{inset:0;width:100%;height:100%;fill:#17171b}#cabina .filo{fill:none;stroke:#3b3b43;stroke-width:8}
  .flecos{inset:0 0 auto;height:calc(86*var(--u));background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 86'%3E%3Cpath fill='%23ffe11a' d='M3 34h14v36q-7 12-14 0zM63 34h14v42q-7 12-14 0z'/%3E%3Cpath fill='%232e6bff' d='M23 34h14v42q-7 12-14 0zM83 34h14v36q-7 12-14 0z'/%3E%3Cpath fill='%23ff3b3b' d='M43 34h14v36q-7 12-14 0zM103 34h14v42q-7 12-14 0zM0 22h120v16H0z'/%3E%3Cpath d='M3 45h14m6 0h14m6 0h14m6 0h14m6 0h14m6 0h14' stroke='%230d0d0f' stroke-width='3'/%3E%3Cpath d='M0 30h120' stroke='%23ffe11a' stroke-width='4' stroke-dasharray='16 8'/%3E%3Cpath fill='%2317171b' d='M0 0h120v22H0z'/%3E%3C/svg%3E") 0 0/calc(120*var(--u)) calc(86*var(--u)) repeat-x}
- :is(#cabina,.cabina) .timon{right:calc(-9*var(--u));bottom:0;width:calc(518*var(--u));height:calc(150*var(--u));fill:none;stroke:#0a0a0c;stroke-width:46}:is(#cabina,.cabina) .costura{stroke:#4a4a54;stroke-width:5;stroke-dasharray:26 16}
+ #cabina .timon{right:calc(-9*var(--u));bottom:0;width:calc(518*var(--u));height:calc(150*var(--u));fill:none;stroke:#0a0a0c;stroke-width:46}#cabina .costura{stroke:#4a4a54;stroke-width:5;stroke-dasharray:26 16}
  #cubo{position:absolute;z-index:3;right:calc(110*var(--u));bottom:calc(12*var(--u));width:calc(280*var(--u));text-align:center;font-size:calc(28*var(--u))}
  #menuPlata{display:block;font-size:calc(54*var(--u))}
  #menuLibres{right:calc(var(--izq) + 16*var(--u));top:calc(300*var(--u));display:flex;flex-direction:column;align-items:center;justify-content:center;width:calc(220*var(--u));height:calc(220*var(--u));color:var(--negro);transform:rotate(-8deg)}
@@ -104,11 +105,11 @@ body:has(#help:not([hidden]),#barrio:not([hidden])) #hud{visibility:hidden}
  .pistas span{margin-right:calc(10*var(--u))}
 
  /* La cercha va de lado a lado; los letreros, dentro de los 1440 del diseño. */
- :is(#senales,.escalas){position:absolute;z-index:1;inset:calc(94*var(--u)) 0 auto;align-items:flex-start;gap:calc(20*var(--u));padding:calc(84*var(--u)) calc(var(--izq) - 6*var(--u)) 0;background:var(--cercha) 0 0/calc(40*var(--u)) calc(64*var(--u)) repeat-x;pointer-events:none}
- :is(#senales,.escalas) button{flex:1 1 auto;gap:calc(18*var(--u));min-width:calc(200*var(--u));height:calc(88*var(--u));padding:0 calc(24*var(--u));border-radius:calc(8*var(--u));outline:calc(3*var(--u)) solid currentColor;outline-offset:calc(-8*var(--u));box-shadow:0 calc(12*var(--u)) calc(26*var(--u)) #00000073}
- :is(#senales,.escalas) button:before{content:'';position:absolute;left:calc(30*var(--u));right:calc(30*var(--u));top:calc(-34*var(--u));height:calc(34*var(--u));border:solid #7e8a8e;border-width:0 calc(9*var(--u))}
- :is(#senales,.escalas) :is([aria-selected=true],[aria-pressed=true]){flex-grow:2;height:calc(124*var(--u));font-size:calc(66*var(--u))}
- :is(#senales,.escalas) :is([aria-selected=true],[aria-pressed=true]):after{content:'';flex:none;width:calc(34*var(--u));height:calc(34*var(--u));background:var(--amarillo);clip-path:polygon(34% 0,66% 0,66% 47%,100% 47%,50% 100%,0 47%,34% 47%)}
+ #senales{position:absolute;z-index:1;inset:calc(94*var(--u)) 0 auto;align-items:flex-start;gap:calc(20*var(--u));padding:calc(84*var(--u)) calc(var(--izq) - 6*var(--u)) 0;background:var(--cercha) 0 0/calc(40*var(--u)) calc(64*var(--u)) repeat-x;pointer-events:none}
+ #senales button{flex:1 1 auto;gap:calc(18*var(--u));min-width:calc(200*var(--u));height:calc(88*var(--u));padding:0 calc(24*var(--u));border-radius:calc(8*var(--u));outline:calc(3*var(--u)) solid currentColor;outline-offset:calc(-8*var(--u));box-shadow:0 calc(12*var(--u)) calc(26*var(--u)) #00000073}
+ #senales button:before{content:'';position:absolute;left:calc(30*var(--u));right:calc(30*var(--u));top:calc(-34*var(--u));height:calc(34*var(--u));border:solid #7e8a8e;border-width:0 calc(9*var(--u))}
+ #senales [aria-selected=true]{flex-grow:2;height:calc(124*var(--u));font-size:calc(66*var(--u))}
+ #senales [aria-selected=true]:after{content:'';flex:none;width:calc(34*var(--u));height:calc(34*var(--u));background:var(--amarillo);clip-path:polygon(34% 0,66% 0,66% 47%,100% 47%,50% 100%,0 47%,34% 47%)}
 
  /* Los parales suben por detrás de los letreros hasta la cercha. */
  #colgada{position:absolute;left:var(--izq);top:calc(340*var(--u));width:calc(690*var(--u));transform:rotate(-1.2deg);pointer-events:none}
@@ -117,11 +118,11 @@ body:has(#help:not([hidden]),#barrio:not([hidden])) #hud{visibility:hidden}
  #tablaTrabajos{--alto:calc(76*var(--u))}
  #tablaAjustes{--alto:calc(66*var(--u));--rotulo:calc(54*var(--u));--cifra:calc(40*var(--u));--letrita:calc(24*var(--u))}
  /* Con mando: LB y RB a los lados de los letreros; el cubo deja libre la esquina de la leyenda. */
- body.mando :is(#senales,.escalas){gap:calc(14*var(--u));padding-left:calc(var(--izq) - 34*var(--u));padding-right:calc(var(--izq) - 34*var(--u))}
- body.mando :is(#senales,.escalas):before,body.mando :is(#senales,.escalas):after{content:'LB';flex:none;box-sizing:border-box;width:max(34px,calc(54*var(--u)));height:max(30px,calc(44*var(--u)));margin-top:calc(22*var(--u));background:var(--negro);color:var(--blanco);border:2px solid var(--blanco);border-radius:8px;text-align:center;font:900 max(16px,calc(28*var(--u)))/1 var(--letra);letter-spacing:.02em;line-height:max(26px,calc(40*var(--u)))}
- body.mando :is(#senales,.escalas):after{content:'RB'}
+ body.mando #senales{gap:calc(14*var(--u));padding-left:calc(var(--izq) - 34*var(--u));padding-right:calc(var(--izq) - 34*var(--u))}
+ body.mando #senales:before,body.mando #senales:after{content:'LB';flex:none;box-sizing:border-box;width:max(34px,calc(54*var(--u)));height:max(30px,calc(44*var(--u)));margin-top:calc(22*var(--u));background:var(--negro);color:var(--blanco);border:2px solid var(--blanco);border-radius:8px;text-align:center;font:900 max(16px,calc(28*var(--u)))/1 var(--letra);letter-spacing:.02em;line-height:max(26px,calc(40*var(--u)))}
+ body.mando #senales:after{content:'RB'}
  /* La leyenda se corre a la izquierda del timón, para no montarse en la plata ni en el arco. Está fuera de #help: repite su --u. */
- body.mando:has(#help:not([hidden]),#barrio:not([hidden])) #leyenda{right:calc(560*clamp(.54px,.2px + .58*min(100vw/1440,100dvh/900),1.3px))}
+ body.mando:has(#help:not([hidden])) #leyenda{right:calc(560*clamp(.54px,.2px + .58*min(100vw/1440,100dvh/900),1.3px))}
  /* La lista de controles pide sitio: la tabla se ensancha, va en tres columnas y la estrella le cede el lugar. */
  #colgada:has(#controles[open]){width:calc(1320*var(--u))}
  #help:has(#controles[open]) #menuLibres{visibility:hidden}
@@ -137,33 +138,33 @@ body:has(#help:not([hidden]),#barrio:not([hidden])) #hud{visibility:hidden}
 }
 
 /* Ventana angosta con ratón: --u ya no baja más, así que los letreros se ajustan al ancho. */
-@media (min-width:731px) and (max-width:960px) and (pointer:fine){:is(#senales,.escalas) button{min-width:auto;font-size:3.4vw}:is(#senales,.escalas) :is([aria-selected=true],[aria-pressed=true]){font-size:4.5vw}}
+@media (min-width:731px) and (max-width:960px) and (pointer:fine){#senales button{min-width:auto;font-size:3.4vw}#senales [aria-selected=true]{font-size:4.5vw}}
 
 /* ---- Táctil o angosto: los mismos letreros y la misma tabla, sin la cabina ---- */
 @media (pointer:coarse),(max-width:730px){
  #help{display:flex;flex-direction:column;gap:12px;box-sizing:border-box;padding:var(--top) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));background:#0d0d0fa8;
   --alto:54px;--primero:66px;--rotulo:29px;--titular:42px;--cifra:21px;--letrita:16px;--borde:16px}
- :is(#cabina,.cabina){display:none}
+ #cabina{display:none}
  #pausaTitulo{font:900 30px/1 var(--letra);letter-spacing:0;text-transform:uppercase;color:var(--amarillo)}
  #cubo{position:absolute;top:calc(var(--top) + 3px);right:max(14px,env(safe-area-inset-right));display:flex;gap:12px;align-items:baseline;font-size:18px}#menuPlata{font-size:24px}
- :is(#senales,.escalas){display:grid;grid-template-columns:repeat(6,1fr);gap:7px}
- :is(#senales,.escalas) button{grid-column:span 2;justify-content:center;height:46px;padding:0 12px;border-radius:6px;outline:2px solid currentColor;outline-offset:-5px;font-size:21px}
- :is(#senales,.escalas) button:nth-child(n+4){grid-column:span 3}
- :is(#senales,.escalas) :is([aria-selected=true],[aria-pressed=true]){background:var(--amarillo);color:var(--negro)}
+ #senales{display:grid;grid-template-columns:repeat(6,1fr);gap:7px}
+ #senales button{grid-column:span 2;justify-content:center;height:46px;padding:0 12px;border-radius:6px;outline:2px solid currentColor;outline-offset:-5px;font-size:21px}
+ #senales button:nth-child(n+4){grid-column:span 3}
+ #senales [aria-selected=true]{background:var(--amarillo);color:var(--negro)}
  #colgada{display:flex;min-height:0}
  #panel{border-width:5px;border-radius:9px}
- :is(#senales,.escalas),#colgada{width:100%;max-width:640px;margin:0 auto}
+ #senales,#colgada{width:100%;max-width:640px;margin:0 auto}
  #panel .paso{width:44px;justify-items:center}#panel .paso:last-child{margin-right:calc(var(--borde)*-1)}#hora,#zoomMapa{min-width:44px}
  #panel [data-idioma]{position:relative}#panel [data-idioma]:after{content:'';position:absolute;inset:-9px -4px}
  #controles dl{columns:auto}
 }
 /* En el celular no hay teclado: sólo sale la lista de botones, y con el mando. */
 @media (pointer:coarse){#controles section.solo-teclas{display:none}}
-@media (pointer:coarse) and (max-height:480px){#help{gap:8px;--alto:48px;--primero:54px;--titular:36px}#pausaTitulo{font-size:24px}:is(#senales,.escalas){grid-template-columns:repeat(5,1fr)}:is(#senales,.escalas) button:nth-child(n){grid-column:auto}:is(#senales,.escalas),#colgada{max-width:none}}
+@media (pointer:coarse) and (max-height:480px){#help{gap:8px;--alto:48px;--primero:54px;--titular:36px}#pausaTitulo{font-size:24px}#senales{grid-template-columns:repeat(5,1fr)}#senales button:nth-child(n){grid-column:auto}#senales,#colgada{max-width:none}}
 @media (pointer:coarse) and (max-height:480px){
- body.mando :is(#senales,.escalas){grid-template-columns:auto repeat(5,1fr) auto;align-items:center}
- body.mando :is(#senales,.escalas):before,body.mando :is(#senales,.escalas):after{content:'LB';width:32px;height:30px;box-sizing:border-box;background:var(--negro);color:var(--blanco);border:2px solid var(--blanco);border-radius:7px;text-align:center;font:900 16px/26px var(--letra);letter-spacing:.02em}
- body.mando :is(#senales,.escalas):after{content:'RB'}
+ body.mando #senales{grid-template-columns:auto repeat(5,1fr) auto;align-items:center}
+ body.mando #senales:before,body.mando #senales:after{content:'LB';width:32px;height:30px;box-sizing:border-box;background:var(--negro);color:var(--blanco);border:2px solid var(--blanco);border-radius:7px;text-align:center;font:900 16px/26px var(--letra);letter-spacing:.02em}
+ body.mando #senales:after{content:'RB'}
 }
 @media (pointer:coarse),(max-width:730px){body.mando #help{padding-bottom:62px}}
 /* Acostado hay ancho para las dos columnas de controles. */

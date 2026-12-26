@@ -91,7 +91,7 @@ const ayuda=id('help'),estado={vida:87.4,sonido:true,volante:false,limpia:false,
 let encargo=null,turno=null,sala=null,hayChat=false
 const libres=[['Primer paseo','Don Hernando',5000,40],['Domicilio: almuerzo','Doña Gloria',12000,310],['Contra el reloj','Valentina',15000,1240],['Vuelta al norte','Catalina',30000,2000]]
  .map(([titulo,nombre,pago,dist],i)=>({titulo,nombre,pago,dist,x:i*10,z:-i}))
-const mapa={marca:null,abrir:anota('mapa'),marcar:anota('marcar'),quitar(){hechos.push(['quitar']);mapa.marca=null}}
+const mapa={marca:null,mostrar:anota('mostrar'),ocultar:anota('ocultar'),enfocar:anota('enfocar'),marcar:anota('marcar')}
 const pausa=menu({
  pausar(){hechos.push(['pausar']);ayuda.hidden=!ayuda.hidden;if(!ayuda.hidden)pausa.abrir()},
  estado:()=>estado,audio(){hechos.push(['audio']);estado.sonido=!estado.sonido},say:anota('say'),mapa,
@@ -110,6 +110,8 @@ const abrir=()=>{ayuda.hidden=false;pausa.abrir();hechos.length=0}
 const tecla=(code,datos={})=>{const n=doc.activeElement&&visible(doc.activeElement)?doc.activeElement:raiz,e={type:'keydown',code,key:code,target:n,preventDefault(){this.evitada=true},stopPropagation(){this.parada=true},...datos};for(const f of ventana.keydown)f(e);return e}
 const letreros=raiz.querySelectorAll('[role=tab]'),puesto=()=>{const q=letreros.filter(s=>s.getAttribute('aria-selected')==='true');assert.equal(q.length,1);return q[0].textContent}
 const tablas=raiz.querySelectorAll('[role=tabpanel]'),tabla=()=>{const q=tablas.filter(t=>!t.hidden);assert.equal(q.length,1,'una sola tabla a la vista');return q[0]}
+// En el letrero del mapa no hay renglón escogido: el foco queda en el plano.
+const enElPlano=()=>{assert.equal(tabla(),id('barrio'));assert.equal(doc.activeElement,id('barrio'))}
 const elegido=()=>{const q=raiz.querySelectorAll('.elegida');assert.equal(q.length,1,'un solo renglón escogido');assert.ok(visible(q[0])&&tabla().contains(q[0]));return q[0]}
 const renglones=()=>tabla().querySelectorAll('.renglon').filter(visible),dice=()=>renglones().map(r=>r.textContent)
 const ir=nombre=>{for(let i=0;i<5&&puesto()!==nombre;i++)tecla('KeyE');assert.equal(puesto(),nombre)}
@@ -124,7 +126,7 @@ assert.equal(id('menuLibres').textContent,'10encargos')
 for(const s of letreros){const t=id(s.getAttribute('aria-controls'));assert.equal(t.getAttribute('aria-labelledby'),s.id)}
 
 // Q y E dan la vuelta; cada letrero empieza en su primer renglón.
-const vistos=[];for(let i=0;i<5;i++){vistos.push(puesto());assert.equal(elegido(),renglones()[0]);assert.ok(elegido().contains(doc.activeElement));assert.ok(tecla('KeyE').evitada)}
+const vistos=[];for(let i=0;i<5;i++){vistos.push(puesto());if(puesto()==='Mapa')enElPlano();else{assert.equal(elegido(),renglones()[0]);assert.ok(elegido().contains(doc.activeElement))}assert.ok(tecla('KeyE').evitada)}
 assert.deepEqual(vistos,['Jugar','Mapa','Trabajos','En línea','Ajustes']);assert.equal(puesto(),'Jugar')
 tecla('KeyQ');assert.equal(puesto(),'Ajustes');assert.deepEqual(letreros.map(s=>s.tabIndex),[-1,-1,-1,-1,0])
 tecla('KeyE',{repeat:true});assert.equal(puesto(),'Ajustes','dejar la tecla hundida no los pasa todos')
@@ -163,16 +165,27 @@ const sonido=id('menuSonido');assert.match(sonido.textContent,/Encendido$/)
 assert.deepEqual(pulsar(sonido),['audio']);assert.match(sonido.textContent,/Apagado$/);assert.equal(sonido.getAttribute('aria-pressed'),'false')
 sonido.focus();tecla('ArrowRight');assert.match(sonido.textContent,/Encendido$/)
 
-// Mapa: quitar la marca sólo si hay, y se queda en el menú.
-abrir();ir('Mapa');assert.equal(renglones().length,1);assert.deepEqual(pulsar('menuMapa'),['pausar','mapa']);assert.ok(ayuda.hidden)
-mapa.marca=['Unilago','',0,0];abrir();ir('Mapa');assert.equal(renglones().length,2);assert.match(dice()[1],/Unilago/)
-assert.deepEqual(pulsar('menuMarca'),['quitar']);assert.ok(!ayuda.hidden);assert.equal(renglones().length,1);assert.equal(elegido(),id('menuMapa'));assert.equal(doc.activeElement,id('menuMapa'))
+// Entrar a Mapa muestra el plano sin pulsar nada, y LB o RB (Q y E) salen de él.
+abrir();hechos.length=0;tecla('KeyE');assert.equal(puesto(),'Mapa');enElPlano();assert.deepEqual(hechos.map(h=>h[0]),['mostrar'])
+assert.ok(!ayuda.hidden,'sigue en la pausa');assert.equal(renglones().length,0,'ni botón ni nota')
+hechos.length=0;tecla('KeyE');assert.equal(puesto(),'Trabajos');assert.deepEqual(hechos.map(h=>h[0]),['ocultar'])
+abrir();letreros[1].click();assert.deepEqual(hechos.map(h=>h[0]),['mostrar']);letreros[1].click();assert.equal(hechos.length,1,'volver a tocar su letrero no reinicia la vista')
+// Las flechas son del plano: la pausa no las toma. Desde el letrero, a los lados siguen cambiando de letrero.
+abrir();ir('Mapa');assert.ok(!tecla('ArrowDown').evitada);assert.ok(!tecla('ArrowRight').evitada);assert.equal(puesto(),'Mapa')
+letreros[1].focus();assert.ok(tecla('ArrowRight').evitada);assert.equal(puesto(),'Trabajos')
+// Minimapa, G y cruceta arriba: la pausa ya en el mapa.
+abrir();hechos.length=0;pausa.verMapa();assert.equal(puesto(),'Mapa');assert.deepEqual(hechos.map(h=>h[0]),['mostrar'])
+// En el buscador las teclas son texto: Q y E no cambian de letrero y Enter le llega.
+{const buscador=raiz.todos().find(n=>n.id==='barrio');const campo=Object.assign(new Nodo('input'),{padre:buscador});campo.attrs.type='search';buscador.hijos.push(campo);campo.focus()
+ const e=tecla('KeyE');assert.equal(puesto(),'Mapa');assert.ok(!e.evitada);assert.ok(!tecla('Enter').parada);buscador.hijos.pop()}
 
 // Trabajos a pie: el mapa y los tres encargos más cercanos. Escoger uno lo marca y vuelve al juego.
 abrir();ir('Trabajos')
 assert.deepEqual(dice(),['Ver en el mapa','Primer paseo$5.00040 m','Domicilio: almuerzo$12.000310 m','Contra el reloj$15.0001,2 km'])
 pulsar(renglones()[2]);assert.deepEqual(hechos[0],['pausar']);assert.deepEqual(hechos[1],['marcar',['Doña Gloria','Domicilio: almuerzo',10,-1]]);assert.equal(hechos[2][0],'say');assert.match(hechos[2][1],/Doña Gloria/)
-abrir();ir('Trabajos');assert.deepEqual(pulsar('menuPuntos'),['pausar','mapa'])
+// «Ver en el mapa» cambia de letrero, sin salir de la pausa, y centra los encargos cercanos.
+abrir();ir('Trabajos');assert.deepEqual(pulsar('menuPuntos'),['mostrar','enfocar']);assert.ok(!ayuda.hidden);assert.equal(puesto(),'Mapa')
+assert.deepEqual(hechos[1][1].map(q=>q.titulo),['Primer paseo','Domicilio: almuerzo','Contra el reloj'])
 // Al volante se puede empezar turno.
 estado.volante=true;abrir();ir('Trabajos');assert.equal(dice()[0],'Camellar');assert.equal(renglones().length,4)
 assert.deepEqual(pulsar('menuCamellar'),['pausar','alternar']);estado.volante=false
@@ -204,15 +217,9 @@ sala={nombre:'parche',personas:2};hayChat=true;abrir();ir('En línea');assert.de
 sala=null;hayChat=false;abrir();ir('En línea');assert.deepEqual(dice(),['Entrar a una sala'])
 assert.ok(!id('sinMando').matches('.renglon'),'el aviso no toma el foco')
 
-// Del mapa se vuelve a la pausa, al letrero y al renglón de donde se salió.
-for(const [letrero,boton] of [['Mapa','menuMapa'],['Trabajos','menuPuntos']]){
- abrir();ir(letrero);pulsar(boton);assert.ok(ayuda.hidden)
- hechos.find(h=>h[0]==='mapa')[1]();assert.ok(!ayuda.hidden);assert.equal(puesto(),letrero);assert.equal(elegido(),id(boton));assert.equal(doc.activeElement,id(boton))
-}
-
 // El mando usa la misma navegación y la leyenda sólo ofrece lo que sirve.
 abrir();assert.equal(pausa.pie,'A');pausa.navegar('ArrowDown');assert.equal(pausa.pie,'C');pausa.navegar('ArrowDown');assert.equal(pausa.pie,'AC')
-pausa.navegar('KeyE');assert.equal(puesto(),'Mapa');hechos.length=0;pausa.elegir();assert.deepEqual(hechos.map(h=>h[0]),['pausar','mapa'])
+hechos.length=0;pausa.navegar('KeyE');assert.equal(puesto(),'Mapa');assert.deepEqual(hechos.map(h=>h[0]),['mostrar'])
 abrir();pausa.navegar('KeyQ');assert.equal(puesto(),'Ajustes','LB da la vuelta')
 const resumen=id('controles').querySelector('summary');resumen.focus();assert.equal(pausa.volver(),false,'sin nada abierto, B sale')
 pausa.elegir();assert.ok(id('controles').open);assert.match(pausa.pie,/R/)
@@ -247,8 +254,5 @@ for(const s of ['#panel summary','.wide','#alPie','.opciones','#panel .marca','#
 assert.match(cabeza,/\.idiomas button/,'la pantalla de carga conserva los suyos')
 const pause=juego.slice(juego.indexOf('function pause()'),juego.indexOf("$('#menu').onclick"))
 assert.match(pause,/if\(paused\)menuPausa\.abrir\(\)/);assert.ok(!pause.includes('details'))
-// El mapa grande comparte letreros, cabina y tabla: sus nodos viven fuera de #help.
-const delMapa=['barrio','itinerario']
-for(const k of delMapa)assert.ok(pagina.includes('id="'+k+'"'),'falta #'+k+' en index.html')
-const hoja=leer('menu.css');for(const [,k] of hoja.matchAll(/#([a-zA-Z][\w-]*)/g))if(!/^[0-9a-f]{3,8}$/i.test(k)&&!['hud','cargando',...delMapa].includes(k))id(k)
+const hoja=leer('menu.css');for(const [,k] of hoja.matchAll(/#([a-zA-Z][\w-]*)/g))if(!/^[0-9a-f]{3,8}$/i.test(k)&&!['hud','cargando'].includes(k))id(k)
 console.log('Cinco letreros, renglones, hora, opciones, trabajos, sala, teclas y ratón del menú de pausa.')

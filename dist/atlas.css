@@ -1,8 +1,7 @@
-/* El mapa grande: el letrero MAPA de la pausa, abierto. La cabina, los letreros, la tabla y las teclas de abajo son
-   los de menu.css; la letra y los colores, los de hud.css. Aquí sólo van el plano, la lista y lo que flota encima. */
-#barrio{position:fixed;inset:0;z-index:10;background:#0d0d0f99;--borde-mapa:max(4px,calc(9*var(--u)));--letrita:max(14px,calc(23*var(--u)))}
+/* El mapa grande: la tabla del letrero MAPA de la pausa. La cabina, los letreros y las teclas de abajo son los de
+   menu.css; la letra y los colores, los de hud.css. Aquí sólo van el plano, la lista y lo que flota encima. */
+#barrio{--borde-mapa:max(4px,calc(9*var(--u)));--letrita:max(14px,calc(23*var(--u)));outline:0}
 #barrio[hidden],#atlas [hidden]{display:none!important}
-#barrio:focus{outline:0}
 #atlas{box-sizing:border-box;position:absolute;inset:0;touch-action:pan-y;overscroll-behavior:contain}
 #atlas :is(input,button):focus-visible{outline:3px solid var(--azul);outline-offset:-3px}
 #atlas button{cursor:pointer;font-family:var(--letra)}
@@ -21,7 +20,7 @@
 .puntosAtlas .pin.foco,:where(body:not(.mando)) .puntosAtlas .pin:hover{background:var(--blanco);z-index:2;scale:1.3}
 #atlas[data-escala=chico] .pin{display:grid;place-items:center;width:32px;height:32px;font:900 18px/1 var(--letra)}
 #aqui{position:absolute;z-index:1;width:36px;height:44px;pointer-events:none;transform:translate(-50%,-50%) rotate(var(--rumbo,0rad));filter:drop-shadow(0 1px 4px #000a)}
-#aqui svg{display:block;width:100%;height:100%;fill:#fff;stroke:#1c282b;stroke-width:6;stroke-linejoin:round}
+#atlas #aqui svg{display:block;width:100%;height:100%;fill:#fff;stroke:#1c282b;stroke-width:6;stroke-linejoin:round}
 
 /* Lo que flota sobre el plano: placas negras con la letra pintada. */
 .estadoAtlas,.viaAtlas,.metrosAtlas,.verMarca,#vistaMapa .pie{position:absolute;z-index:3;box-sizing:border-box;background:#0d0d0fe6;color:var(--blanco);border-radius:6px;font:400 var(--letrita)/1.15 var(--letra);letter-spacing:.02em}
@@ -30,9 +29,9 @@
 .viaAtlas{transform:translateX(-50%);max-width:240px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #vistaMapa .pie{right:10px;bottom:10px;margin:0;max-width:calc(100% - 140px);padding:4px 9px 5px;text-align:right}
 #vistaMapa .pie a{color:var(--blanco)}
-.metrosAtlas{left:calc(var(--borde-mapa) + 12px);bottom:calc(var(--borde-mapa) + 10px);padding:3px 0 6px;text-align:center;white-space:nowrap;background:none;border-bottom:4px solid var(--blanco);border-radius:0;font-size:calc(var(--letrita)*1.05);-webkit-text-stroke:4px var(--negro);paint-order:stroke fill;pointer-events:none}
-.norteAtlas{position:absolute;z-index:3;left:calc(var(--borde-mapa) + 14px);top:calc(var(--borde-mapa) + 18px);box-sizing:border-box;display:grid;place-items:center;width:34px;height:34px;border:2px solid var(--blanco);border-radius:50%;background:var(--negro);color:var(--blanco);font:400 19px/1 var(--letra);transform:rotate(-27deg);pointer-events:none}
-.norteAtlas:before{content:'';position:absolute;left:50%;top:-11px;transform:translateX(-50%);border:6px solid transparent;border-top:0;border-bottom:10px solid var(--blanco)}
+.metrosAtlas{left:calc(var(--borde-mapa) + 14px);bottom:calc(var(--borde-mapa) + 12px);padding:3px 0 6px;text-align:center;white-space:nowrap;border-bottom:4px solid var(--blanco);border-radius:0;box-shadow:0 0 0 7px #0d0d0fe6;pointer-events:none}
+.norteAtlas{position:absolute;z-index:3;left:calc(var(--borde-mapa) + 18px);top:calc(var(--borde-mapa) + 22px);display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#141a1d;color:#fff;font:900 20px/1 var(--letra);pointer-events:none}
+.norteAtlas:before{content:'';position:absolute;left:50%;top:50%;margin:-27px 0 0 -7px;border:7px solid transparent;border-top:0;border-bottom:11px solid #fff;transform-origin:7px 27px;transform:rotate(-27deg)}
 .barraMapa{position:absolute;z-index:3;right:calc(var(--borde-mapa) + 10px);top:calc(var(--borde-mapa) + 10px);display:flex;align-items:center;gap:8px}
 .barraMapa>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .controlesAtlas{display:flex;gap:8px}
@@ -51,7 +50,7 @@
 #buscarVia::-webkit-search-cancel-button{filter:brightness(0)}
 #buscarVia:focus,#buscarVia.foco-mando{background:var(--amarillo);outline:0!important}
 #paradas{flex:1 1 0;min-height:0;height:0;overflow:auto;overscroll-behavior:contain;scrollbar-color:#6b6b75 var(--negro);scrollbar-width:thin}
-#paradas button{display:grid;grid-template-columns:auto 1fr;align-content:center;align-items:center;column-gap:calc(16*var(--u));box-sizing:border-box;width:100%;min-height:max(52px,calc(72*var(--u)));margin:0;padding:calc(8*var(--u)) calc(20*var(--u));border:0;border-bottom:3px solid #34343a;border-radius:0;background:none;color:var(--amarillo);text-align:left}
+#paradas button{display:grid;grid-template-columns:auto 1fr;align-content:center;align-items:center;column-gap:calc(16*var(--u));box-sizing:border-box;width:100%;min-height:max(48px,calc(68*var(--u)));margin:0;padding:calc(6*var(--u)) calc(20*var(--u));border:0;border-bottom:3px solid #34343a;border-radius:0;background:none;color:var(--amarillo);text-align:left}
 #paradas button span{grid-row:1/3;display:grid;place-items:center;min-width:max(34px,calc(50*var(--u)));height:max(26px,calc(38*var(--u)));border-radius:6px;background:var(--amarillo);color:var(--negro);font:900 max(15px,calc(25*var(--u)))/1 var(--letra);font-variant-numeric:tabular-nums}
 #paradas button b{min-width:0;font:900 max(17px,calc(31*var(--u)))/1.05 var(--letra);text-transform:uppercase;overflow-wrap:anywhere}
 #paradas button small{min-width:0;color:var(--blanco);font:400 var(--letrita)/1.15 var(--letra);letter-spacing:.02em}
@@ -61,14 +60,14 @@
 .sinParadas{margin:0;padding:calc(20*var(--u)) calc(22*var(--u));font:400 max(16px,calc(28*var(--u)))/1.2 var(--letra);color:var(--blanco)}
 
 /* La selección: su nombre y lo que se puede hacer con ella. */
-.fichaAtlas{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:calc(10*var(--u));padding:calc(14*var(--u)) calc(20*var(--u)) calc(16*var(--u));border-bottom:var(--borde-mapa) solid var(--amarillo);background:#1d1d22}
+.fichaAtlas{position:relative;flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:calc(10*var(--u));padding:calc(14*var(--u)) calc(20*var(--u)) calc(16*var(--u));border-bottom:var(--borde-mapa) solid var(--amarillo);background:#1d1d22}
 .fichaAtlas div{flex:1 0 100%;min-width:0;padding-right:44px;box-sizing:border-box}
 .fichaAtlas b,.fichaAtlas small{display:block}
 .fichaAtlas b{font:900 max(20px,calc(38*var(--u)))/1.05 var(--letra);text-transform:uppercase;color:var(--amarillo);overflow-wrap:anywhere}
 .fichaAtlas small{font:400 var(--letrita)/1.2 var(--letra);color:var(--blanco)}
 .fichaAtlas button{display:flex;flex:1;align-items:center;justify-content:center;gap:8px;min-height:max(44px,calc(56*var(--u)));margin:0;padding:0 10px;border:3px solid var(--blanco);border-radius:8px;background:#0b6b41;color:var(--blanco);font:900 max(17px,calc(30*var(--u)))/1 var(--letra);text-transform:uppercase}
 .fichaAtlas button.viajar{background:var(--amarillo);border-color:var(--amarillo);color:var(--negro)}
-.fichaAtlas button:last-child{position:absolute;right:calc(10*var(--u));margin-top:0;flex:none;width:44px;border:0;background:none;font-size:30px;transform:translateY(calc(-1*max(44px,calc(62*var(--u)))))}
+.fichaAtlas button:last-child{position:absolute;top:4px;right:4px;flex:none;width:44px;min-height:44px;border:0;background:none;font-size:30px}
 :where(body:not(.mando)) .fichaAtlas button:hover{filter:brightness(1.15)}
 
 .accionesAtlas{flex:none;border-top:var(--borde-mapa) solid var(--blanco)}
@@ -77,45 +76,57 @@
 .accionesAtlas button.foco-mando,:where(body:not(.mando)) .accionesAtlas button:is(:hover,:focus-visible){background:var(--amarillo);color:var(--negro);outline:0}
 .verMarca.foco-mando{background:var(--amarillo);color:var(--negro)}
 
-/* ---- Teclas de abajo: cada una con lo que hace ---- */
-#atlas .pistas{position:absolute;z-index:3}
-.pistas span{display:flex;align-items:center;gap:calc(6*var(--u))}
-.pistas b{font-weight:400}
-#atlas[data-escala=chico] .soloPlano{display:none}
-#cerrarMapa i{font-style:normal}
+/* La vista (plano o foto) y, en el celular, la lista y el cierre. */
+.vistaAtlas,.verLista{display:flex;align-items:center;gap:6px;height:44px;padding:0 14px;border:3px solid var(--blanco);border-radius:22px;background:var(--negro);color:var(--blanco);font:400 max(16px,calc(27*var(--u)))/1 var(--letra);letter-spacing:.03em;white-space:nowrap;box-shadow:0 4px 10px #0005}
+.vistaAtlas kbd:not([data-b]){min-width:22px;padding:2px 4px;border-radius:5px;background:var(--amarillo);color:var(--negro);font:900 14px/1.3 var(--letra)}
+:where(body:not(.mando)) :is(.vistaAtlas,.verLista):hover{background:var(--amarillo);color:var(--negro);border-color:var(--negro)}
+.verLista,#cerrarMapa{display:none}
 
-/* ---- Computador: adentro de la buseta ---- */
+/* ---- Computador: entre los letreros y el tablero de la buseta ---- */
 @media (min-width:731px) and (pointer:fine),(min-width:731px) and (pointer:none){
- #barrio{--tabla:clamp(280px,calc(440*var(--u)),34vw)}
- #atlas{display:grid;grid-template-columns:minmax(0,1fr) var(--tabla);grid-template-rows:minmax(0,1fr);gap:calc(24*var(--u));
-  padding:calc(212*var(--u)) calc(2vw + 46*var(--u)) 15.5vh}
- /* Los dos letreros, colgados de la misma cercha, en el centro. */
- #barrio .escalas{position:absolute;z-index:1;inset:calc(86*var(--u)) 0 auto;justify-content:center;align-items:flex-start;gap:calc(20*var(--u));padding:calc(18*var(--u)) 0 0;background:var(--cercha) 0 0/calc(40*var(--u)) calc(64*var(--u)) repeat-x}
- #barrio .escalas button{flex:0 0 auto;min-width:calc(300*var(--u));height:calc(72*var(--u));font-size:calc(42*var(--u))}
- #barrio .escalas button[aria-pressed=true]{min-width:calc(380*var(--u));height:calc(94*var(--u));font-size:calc(56*var(--u))}
- body.mando #barrio .escalas{padding-left:0;padding-right:0}
- body.mando #barrio .escalas:before,body.mando #barrio .escalas:after{margin-top:calc(14*var(--u))}
- /* El botón de cerrar, escrito como las demás pistas. */
- #cerrarMapa{display:flex;align-items:center;gap:calc(7*var(--u));margin:0;padding:0;border:0;background:none;color:inherit;font:inherit;pointer-events:auto}
- #cerrarMapa i{display:none}
- :where(body:not(.mando)) #cerrarMapa:hover{color:var(--amarillo)}
+ #barrio{position:absolute;inset:0;--tabla:clamp(280px,calc(440*var(--u)),34vw)}
+ #atlas{position:absolute;inset:0;display:grid;grid-template-columns:minmax(0,1fr) var(--tabla);grid-template-rows:minmax(0,1fr);gap:calc(24*var(--u));
+  padding:calc(318*var(--u)) calc(2vw + 46*var(--u)) 15.5vh}
 }
 
-/* ---- Táctil o angosto: sin cabina; letreros, plano y lista uno sobre otro, o de lado si está acostado ---- */
+/* ---- Táctil o angosto: el plano llena lo que dejan los letreros y la lista se despliega sobre él ---- */
 @media (pointer:coarse),(max-width:730px){
- #barrio{--borde-mapa:4px;--letrita:14px}
- #atlas{display:flex;flex-direction:column;gap:10px;padding:var(--top) max(10px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))}
- #barrio .escalas{display:flex;flex:none;gap:8px;margin-right:54px}
- #barrio .escalas button{flex:1}
- #columna{flex:1 1 55%}
- #itinerario{flex:1 1 45%;border-width:5px}
- #atlas .pistas{display:contents}
- .pistas>span,#cerrarMapa kbd,#cerrarMapa b{display:none}
- #cerrarMapa{position:absolute;z-index:3;right:max(10px,env(safe-area-inset-right));top:var(--top);width:44px;height:46px;margin:0;padding:0;border:2px solid var(--blanco);border-radius:8px;background:var(--negro);color:var(--blanco);font-size:30px;line-height:1}
- body.mando #cerrarMapa{display:none}
- body.mando #atlas{padding-bottom:62px}
+ #barrio{--borde-mapa:4px;--letrita:14px;position:relative;flex:1;min-height:0;width:100%}
+ #atlas{position:absolute;inset:0;display:flex;flex-direction:column;gap:8px}
+ #columna{flex:1 1 0}
+ #itinerario{flex:0 0 58%;border-width:5px}
+ #atlas:not(.abierta) #itinerario{flex:none}
+ #atlas:not(.abierta) #itinerario>:not(.fichaAtlas){display:none}
+ #atlas:not(.abierta):not(:has(.fichaAtlas:not([hidden]))) #itinerario{display:none}
+ .verLista{display:flex}
+ .abierta .verLista{background:var(--amarillo);color:var(--negro);border-color:var(--negro)}
+ #cerrarMapa{display:block;width:44px;height:44px;margin:0;padding:0;border:3px solid var(--blanco);border-radius:50%;background:var(--negro);color:var(--blanco);font-size:28px;line-height:1}
+ body.mando #cerrarMapa,body.mando .verLista{display:none}
+ .barraMapa{left:64px;justify-content:flex-end;gap:5px}
+ .controlesAtlas{gap:5px}
+ .controlesAtlas button,#cerrarMapa,.vistaAtlas,.verLista{flex:none}
+ .vistaAtlas,.verLista{padding:0 9px;font-size:15px}
+ #vistaMapa .pie{max-width:calc(100% - 100px);font-size:12px}
+ .verMarca{top:60px}
 }
 @media (pointer:coarse) and (orientation:landscape),(max-width:730px) and (orientation:landscape){
- #atlas{display:grid;grid-template-columns:minmax(0,1fr) minmax(240px,38%);grid-template-rows:auto minmax(0,1fr)}
- #barrio .escalas{grid-column:1/3;margin-right:54px}
+ #atlas{flex-direction:row}
+ #itinerario{flex:0 0 42%}
+ #atlas:not(.abierta) #itinerario{flex:0 0 36%}
+}
+/* Angosto y de pie: los botones de zoom bajan al borde y arriba quedan la vista, la lista y el cierre. */
+@media (max-width:480px){
+ .barraMapa{left:8px}
+ .controlesAtlas{position:fixed;display:none}
+}
+/* Acostado no sobra alto: los renglones del pie de la lista van lado a lado. */
+@media (max-height:480px){
+ .accionesAtlas{display:flex}
+ .accionesAtlas button{padding:0 6px;font-size:15px;text-align:center}
+ .accionesAtlas button+button{border-top:0;border-left:3px solid #34343a}
+ #paradas button{min-height:46px}
+ #buscarVia{height:44px}
+ /* La foto es angosta y abajo lleva una parada: la atribución va en una tira al borde. */
+ #atlas[data-escala=chico] #vistaMapa .pie{left:0;right:0;bottom:0;max-width:none;padding:1px 2px 2px;border-radius:0;font-size:10px;text-align:center;white-space:nowrap}
+ body.mando:has(#barrio:not([hidden])) #leyenda{gap:2px 9px;padding:4px 8px;font-size:12px}
 }
