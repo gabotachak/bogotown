@@ -187,4 +187,8 @@ body:has(>#rueda:not([hidden])) #hud #hint{visibility:hidden}
 /* Más angosto, la pastilla baja al sitio de la barra de ayuda, que espera mientras tanto. */
 @media (pointer:coarse) and (max-height:480px) and (max-width:760px){body.mando #hud:has(#avisoRadio.visible) #hint{visibility:hidden}}
 @media (max-width:610px) and (min-height:481px){#hud #toast{top:auto;bottom:calc(60% + 8px)}}
+/* Con mando en un celular angosto el plano de abajo y los pedales no están: la barra de ayuda no tapa la radio ni las
+   armas. Acostado se arrima a la izquierda de ellas; de pie va al borde, por debajo. */
+@media (pointer:coarse) and (max-height:480px) and (max-width:760px){body.mando #hud #hint{left:var(--mx);transform:none;max-width:calc(100vw - 2*var(--mx) - 195px)}}
+@media (max-width:610px) and (min-height:481px){body.mando #hud #hint{bottom:var(--bot);width:max-content;max-width:calc(100vw - 2*var(--mx))}}
 @media(prefers-reduced-motion:reduce){#aro.baja .corazon{animation:none!important}}
