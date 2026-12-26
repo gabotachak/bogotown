@@ -4,7 +4,7 @@ import {copyFileSync,mkdirSync,mkdtempSync,readFileSync,readdirSync,rmSync,write
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {mando,mandoCarga,zonaMuerta} from '../dist/mando.js'
-import {segun,doble,glifo} from '../dist/leyendas.js'
+import {segun,doble,glifo,escribir,conGlifos} from '../dist/leyendas.js'
 const cerca=(a,b,que)=>assert.ok(Math.abs(a-b)<1e-6,(que||'')+' '+a+' ≠ '+b)
 
 // --- Página de mentira ----------------------------------------------------------------------
@@ -92,6 +92,7 @@ const [A,B,X,Y,LB,RB,LT,RT,VISTA,MENU,L3,R3,ARRIBA,ABAJO,IZQ,DER]=[0,1,2,3,4,5,6
   const probar=async(nombre,{ua,dedos=0,grueso=false,fino=true,ya=false,api=()=>ya?[{}]:[null,null],sinApi=false},baja)=>{
    const sitio=join(dir,nombre.replace(/\W/g,''));mkdirSync(sitio)
    for(const f of ['leyendas.js','telefono.js'])copyFileSync(new URL('../dist/'+f,import.meta.url),join(sitio,f))
+   writeFileSync(join(sitio,'idioma.js'),'export const tr=t=>t')
    writeFileSync(join(sitio,'mando.js'),'globalThis.bajadas=(globalThis.bajadas||0)+1')
    const win=new EventTarget(),antes=Object.getOwnPropertyDescriptor(globalThis,'navigator')
    Object.defineProperty(globalThis,'navigator',{configurable:true,value:{userAgent:ua,maxTouchPoints:dedos,...!sinApi&&{getGamepads:api}}})
@@ -349,11 +350,31 @@ for(const api of [undefined,()=>{throw Error('bloqueada')}]){
  tienda.hidden=true;m.leer();assert.ok(!antes.clases.has('foco-mando'))
 }
 
+// --- La pausa usa su propia navegación ------------------------------------------------------
+{
+ const m=pagina(),{registro:r,ejes,leyenda}=m,hechos=[]
+ let abierta=false
+ m.a.menu={navegar:c=>hechos.push(c),elegir:()=>hechos.push('elegir'),volver:()=>{const s=abierta;abierta=false;return s},pie:'AC'}
+ m.conectar();m.leer()
+ const ayuda=m.panel('#help'),panel=m.nodo({id:'panel',tag:'article'});ayuda.poner(panel);ayuda.hidden=false
+ for(const b of [LB,RB,ABAJO,ARRIBA,IZQ,DER,A])m.toque(b)
+ assert.deepEqual(hechos,['KeyQ','KeyE','ArrowDown','ArrowUp','ArrowLeft','ArrowRight','elegir'])
+ assert.equal(m.doc.activeElement,null,'el foco es del menú: mando.js no pone otro')
+ assert.match(leyenda.innerHTML,/Elegir[\s\S]*Volver[\s\S]*Cambiar/);assert.doesNotMatch(leyenda.innerHTML,/Desplazar/)
+ // Mantener repite; el stick derecho desplaza la lista.
+ hechos.length=0;m.poner(ABAJO);m.leer(.1);m.leer(.4);m.leer(.1);assert.equal(hechos.length,3);m.soltar(ABAJO);m.leer()
+ ejes[3]=1;m.leer(.1);assert.ok(panel.scroll>0);ejes[3]=0;m.leer()
+ // Con el mapa puesto (vive dentro de la pausa), LB y RB siguen siendo de ella: salen como Q y E.
+ {const barrio=m.panel('#barrio');barrio.hidden=false;hechos.length=0;m.toque(LB);m.toque(RB);assert.deepEqual(hechos,['KeyQ','KeyE']);barrio.hidden=true;m.leer()}
+ // B retrocede un nivel y en el primero sale; Menu sale de una.
+ abierta=true;m.toque(B);assert.equal(r.pausa,undefined);m.toque(B);assert.equal(r.pausa,1);m.toque(MENU);assert.equal(r.pausa,2)
+}
+
 // --- Teclado en pantalla --------------------------------------------------------------------
 {
  const m=pagina(),{nodo,caja,leyenda}=m
  m.conectar();m.leer()
- const sala=m.panel('#enLinea'),campo=nodo({tag:'input',maxLength:5,caja:[900,100,200,30]}),entrar=nodo({clase:'entrar',caja:[900,140,200,30]})
+ const sala=m.panel('#charla'),campo=nodo({tag:'input',maxLength:5,caja:[900,100,200,30]}),entrar=nodo({clase:'si',caja:[900,140,200,30]})
  sala.poner(campo,entrar);sala.hidden=false
  let entradas=0,aceptado=0
  campo.addEventListener('input',()=>entradas++);campo.addEventListener('mando-aceptar',()=>aceptado++)
@@ -427,7 +448,7 @@ for(const api of [undefined,()=>{throw Error('bloqueada')}]){
   const clases=new Set(),hijos=[]
   const el={hidden:false,style:{setProperty(){}},dataset:{},hijos,clientWidth:400,clientHeight:400,scrollHeight:0,value:'',
    classList:{add:c=>clases.add(c),remove:c=>clases.delete(c),toggle:(c,v)=>v?clases.add(c):clases.delete(c),contains:c=>clases.has(c)},
-   setAttribute(){},append:(...h)=>hijos.push(...h),prepend:(...h)=>hijos.unshift(...h),before(){},after(){},replaceChildren(){hijos.length=0},
+   setAttribute(){},removeAttribute(){},append:(...h)=>hijos.push(...h),prepend:(...h)=>hijos.unshift(...h),before(){},after(){},replaceChildren(...h){hijos.length=0;hijos.push(...h)},cloneNode:()=>crearEl(),remove(){},
    addEventListener(){},getContext:()=>lienzo,focus(){},blur(){},scrollIntoView(){},querySelector:()=>null}
   return el
  }
@@ -435,11 +456,13 @@ for(const api of [undefined,()=>{throw Error('bloqueada')}]){
  const cuadros=[],doc={createElement:crearEl}
  const fuente=readFileSync(new URL('../dist/mapa.js',import.meta.url),'utf8').replace(/^import .*$/gm,'').replace(/^export /gm,'')
  const nada=()=>{}
- const mapa=new Function('$','document','window','ResizeObserver','requestAnimationFrame','devicePixelRatio','fetch','console','tr','doble','glifo','segun','mobile','horaLocal','lighting','rotular',
+ const mapa=new Function('$','document','window','ResizeObserver','requestAnimationFrame','devicePixelRatio','fetch','console','tr','doble','glifo','segun','mobile','horaLocal','lighting','rotular','TONOS',
   fuente+'\nreturn mapa')($,doc,{addEventListener:nada},class{observe(){}},f=>cuadros.push(f),1,()=>Promise.reject(Error('sin red')),{warn:nada},
-  t=>t,doble,glifo,(a)=>a,false,12,nada,nada)
+  t=>t,doble,glifo,(a)=>a,false,12,nada,nada,{})
  const p={x:0,z:0,a:0}
- const api=mapa(p,nada,nada,[['Parque','Calle 93',30,40,0,0]])
+ // Abrir y cerrar son los de la pausa: aquí, los nodos y lo que ella haría.
+ const pedidos=[]
+ const api=mapa(p,abrir=>{pedidos.push(abrir);$('#barrio').hidden=$('#help').hidden=!abrir;if(abrir)api.mostrar()},nada,[['Parque','Calle 93',30,40,0,0]])
  $('#barrio').hidden=true
  $('#mini').onclick()
  const e={lx:0,ly:0,rx:0,ry:0,zoom:0,dx:0,dy:0,escribir:nada}
@@ -458,6 +481,11 @@ for(const api of [undefined,()=>{throw Error('bloqueada')}]){
  const [mx]=mira(),dist=aqui()[0]-mx
  paso({zoom:1})
  cerca(mira()[0],mx);cerca(aqui()[0]-mx,dist*Math.exp(.18),'zoom anclado')
+ // B sale a la calle; con algo elegido primero lo suelta. El botón Menu sale de una.
+ paso({menu:1});assert.ok($('#barrio').hidden)
+ $('#mini').onclick();assert.equal(pedidos.at(-1),true);paso({});paso({b:1});assert.ok($('#barrio').hidden);assert.equal(pedidos.at(-1),false)
+ $('#mini').onclick();paso({});paso({a:1});assert.ok(!$('#barrio').hidden)
+ $('#mini').onclick();paso({});paso({menu:1});assert.ok($('#barrio').hidden)
 }
 
 // --- Ningún texto con tecla se queda sin versión de mando -----------------------------------
@@ -474,7 +502,22 @@ for(const api of [undefined,()=>{throw Error('bloqueada')}]){
  }
  assert.deepEqual(sueltos,[],'textos con tecla sin versión de mando')
  const pagina=readFileSync(new URL('index.html',dist),'utf8')
- const cuerpo=pagina.slice(pagina.indexOf('<body')).replace(/<section class="solo-teclas">[\s\S]*?<\/section>/g,'')
+ const cuerpo=pagina.slice(pagina.indexOf('<body')).replace(/<section class="solo-teclas">[\s\S]*?<\/section>|<div class="pistas solo-teclas[^"]*">.*/g,'')
  for(const k of cuerpo.match(/<kbd[^>]*>/g))assert.ok(/data-b=|solo-teclas|<kbd>Esc/.test(k),'tecla sin versión de mando: '+k)
+}
+// La cruceta no lleva letra: se anuncia con su nombre, en el juego y en la lista de controles.
+assert.match(glifo('←'),/role="img" aria-label="Cruceta izquierda"/);assert.match(glifo('↔'),/aria-label="Cruceta izquierda y derecha"/)
+assert.doesNotMatch(glifo('A'),/aria-label/)
+for(const k of readFileSync(new URL('../dist/index.html',import.meta.url),'utf8').match(/<kbd data-b="[↑↓←→]"[^>]*>/g))assert.match(k,/aria-label="Cruceta /,k)
+// Los botones nombrados en un aviso salen como dibujo; el resto del texto entra como texto, no como HTML.
+{
+ const nodo={hijos:[],set textContent(s){this.hijos=s?[s]:[]},get textContent(){return this.hijos.filter(h=>typeof h==='string').join('')},
+  get firstElementChild(){return this.hijos.find(h=>typeof h==='object')},append(h){this.hijos.push(h)},
+  ownerDocument:{createElement:()=>({dataset:{},atributos:{},setAttribute(n,v){this.atributos[n]=v}})}}
+ escribir(nodo,'<b>Ana</b> sin botones [x]');assert.deepEqual(nodo.hijos,['<b>Ana</b> sin botones [x]'])
+ escribir(nodo,'[↓] para camellar · [Y]');const [,cruz,,y]=nodo.hijos
+ assert.equal(nodo.textContent,' para camellar · ');assert.equal(cruz.dataset.b,'↓');assert.equal(cruz.atributos['aria-label'],'Cruceta abajo');assert.equal(y.dataset.b,'Y')
+ escribir(nodo,'[↓] para camellar · [Y]');assert.equal(nodo.hijos[1],cruz,'el mismo aviso no se rehace')
+ assert.equal(conGlifos('Gira con [LB]'),'Gira con '+glifo('LB'))
 }
 console.log('mando: juego, alternancia, menús, teclado en pantalla, créditos, cursor del mapa y textos')

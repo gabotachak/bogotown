@@ -31,8 +31,9 @@ export function nombresMini(ctx,ejes,p,s,rumbo){
  if(!ejes.length)return []
  const etiquetas=[]
  ctx.save()
- ctx.font='700 24px system-ui';ctx.textAlign='center';ctx.textBaseline='middle'
- ctx.lineJoin='round';ctx.lineWidth=6;ctx.strokeStyle='#15272ff5';ctx.fillStyle='#f6f9fa'
+ ctx.font='400 30px "Londrina Solid",system-ui';ctx.textAlign='center';ctx.textBaseline='middle'
+ // En negro con borde claro: las calles son blancas y el borde se pierde en ellas.
+ ctx.lineJoin='round';ctx.lineWidth=7;ctx.strokeStyle='#fffdf4';ctx.fillStyle='#0d0d0f'
  const c=Math.cos(rumbo),d=Math.sin(rumbo)
  for(const e of ejes){
   const {a,b,ux,uz,l,angulo,texto}=e
@@ -79,16 +80,17 @@ export function rotular(ctx,tramos,proyectar,w,h,s,ocupados){
  for(const {via,X,Y,a,tipo} of opciones){
   if(nombres.has(via))continue
   const texto=abreviar(via)
-  ctx.font=tipo>1?'700 12px system-ui':'600 11px system-ui'
+  ctx.font='400 '+(tipo>1?17:15)+'px "Londrina Solid",system-ui'
   const r=ctx.measureText(texto).width/2+5
   const b=Math.abs(Math.cos(a)),c=Math.abs(Math.sin(a))
   const rx=b*r+c*9,ry=c*r+b*9
   if(!reservar(ocupados,X,Y,rx,ry,w,h))continue
   nombres.add(via)
   ctx.save();ctx.translate(X,Y);ctx.rotate(Math.cos(a)<0?a+Math.PI:a)
-  ctx.lineWidth=3.4;ctx.strokeStyle='#14242d';ctx.strokeText(texto,0,0)
-  ctx.fillStyle=tipo>1?'#f5fcff':'#d6e6ee';ctx.fillText(texto,0,0);ctx.restore()
-  if(nombres.size>=w*h/7700)break
+  // Como en el minimapa: negro con borde claro.
+  ctx.lineWidth=4;ctx.strokeStyle='#fffdf4';ctx.strokeText(texto,0,0)
+  ctx.fillStyle='#0d0d0f';ctx.fillText(texto,0,0);ctx.restore()
+  if(nombres.size>=w*h/14000)break
  }
  ctx.restore()
 }

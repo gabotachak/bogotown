@@ -87,8 +87,7 @@ body:has(#panelVuelo:not([hidden])) #avisoRadio{bottom:auto;top:calc(72px + min(
 #avisoRadio.selector img[hidden]{display:block;visibility:hidden}
 #avisoRadio.selector:not(.conCancion) b{font-size:16px;line-height:1.15;white-space:normal}
 /* Celular acostado: debajo de la barra de arriba y encima de los demás avisos, sin tapar el mapa ni la plata. */
-@media(pointer:coarse) and (max-height:480px){#avisoRadio.selector{top:57px;bottom:auto;left:50%;width:min(420px,calc(100vw - 240px));max-width:none}
- body:has(>#hud>#avisoRadio.selector.visible) #toast{top:152px}}
+@media(pointer:coarse) and (max-height:480px){#avisoRadio.selector{top:calc(var(--top) + 41px);bottom:auto;left:50%;width:min(420px,calc(100vw - 240px));max-width:none}}
 /* Lo que no cabe gira (radio.js): en una línea, con su copia detrás y los bordes desvanecidos. */
 #rueda output>small .gira,#avisoRadio .gira{display:block;white-space:nowrap;text-overflow:clip;text-align:left;-webkit-mask:linear-gradient(90deg,#0000,#000 1.2em,#000 calc(100% - 1.2em),#0000) -1.2em 0/calc(100% + 1.2em) 100% no-repeat;mask:linear-gradient(90deg,#0000,#000 1.2em,#000 calc(100% - 1.2em),#0000) -1.2em 0/calc(100% + 1.2em) 100% no-repeat}
 .gira>span{display:inline-block}

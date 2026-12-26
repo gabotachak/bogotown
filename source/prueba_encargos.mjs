@@ -59,8 +59,10 @@ try{
  const ctx={T,p,hud,altura:()=>0,scene:new T.Scene(),piso:{offset:0,apoyo:()=>0},say:t=>avisos.push(t)}
  const {traffic}=await import(join(tmp,'cars.js'))
  const gente=personajes(ctx),vida=salud(ctx),m=misiones({...ctx,gente})
- const red=multijugador({...ctx,salud:vida})
- const panel=hud.children.find(h=>h.id==='enLinea')
+ const pausa=[]
+ const red=multijugador({...ctx,salud:vida,menu:{abrir:()=>pausa.push('abrir'),cerrar:()=>pausa.push('cerrar')}})
+ const [panel,charla]=hud.children.find(h=>h.id==='enLinea').children // la sala y la charla
+ assert.match(panel.innerHTML,/campo inicial" data-c="nombre"/,'sin nombre guardado el foco empieza en el nombre')
  assert.equal(socket,undefined)
  assert.ok(!panel.innerHTML.includes('<prueba>'))
  panel.querySelector('.nombre').value='QA'
@@ -69,6 +71,7 @@ try{
  assert.ok(socket.url.endsWith('/sala/saladeprueba'))
  socket.onmessage({data:JSON.stringify({t:'hola',id:'qa',jugadores:[]})})
  assert.ok(red.activo)
+ assert.deepEqual(red.sala,{nombre:'saladeprueba',personas:1})
  // Quien entra se presenta y dice dónde está, sin esperar al siguiente cuadro.
  assert.deepEqual(socket.enviados.map(m=>m.t),['entrar','pos'])
  red.actualizar(.2)
@@ -82,7 +85,7 @@ try{
  red.mini(mapa,3.5)
  assert.deepEqual(traslados,[[220,220],[35,0],[220,220],[186,0]])
  assert.deepEqual(giros,[Math.PI/2,0])
- assert.equal(red.puntos().length,2)
+ assert.equal(red.puntos().length,2);assert.equal(red.sala.personas,3)
  red.actualizar(.1)
  assert.equal(red.tocar(0,1,0,-20,1,0),null)
  const golpe=red.tocar(0,1,0,20,1,0)
@@ -93,12 +96,16 @@ try{
  const recibir=texto=>socket.onmessage({data:JSON.stringify({t:'chat',de:'10',texto})})
  recibir('x'.repeat(121));assert.equal(lista.children.length,0)
  recibir('<hola>');assert.match(lista.children[0].innerHTML,/&lt;hola&gt;/)
+ // En la tabla de la pausa el mensaje ajeno queda en el historial como texto, nunca como HTML.
+ const fila=charla.querySelector('.historial').children.at(-1)
+ assert.equal(fila.children.at(-1).textContent,'<hola>');assert.equal(fila.innerHTML,undefined)
  socket.onmessage({data:JSON.stringify({t:'cae',de:'10'})})
  assert.equal(red.tocar(0,1,0,20,1,0),null)
  panel.querySelector('.salir').onclick()
  assert.equal(lista.children.length,0)
  assert.equal(red.puntos().length,0)
- assert.ok(!red.activo)
+ assert.ok(!red.activo);assert.equal(red.sala,null)
+ hud.children.find(h=>h.id==='abrirSala').onclick();assert.equal(pausa.at(-1),'abrir','el botón de la calle abre la pausa en su letrero')
  // Entrar a una sala con alguien en el mismo punto: el recién llegado queda a la
  // vista, a unos pasos. El que ya estaba no se mueve cuando llega otro.
  const mensaje=m=>socket.onmessage({data:JSON.stringify(m)}),en=(de,x,z)=>mensaje({t:'pos',de,x,z,n:0,v:0,a:0})
@@ -130,6 +137,8 @@ try{
  }
  const encargos=gente.lista.filter(q=>q.m)
  assert.equal(encargos.length,10)
+ // La lista del menú de pausa: los libres, del más cercano al más lejano.
+ {const lista=m.lista();assert.equal(lista.length,10);assert.ok(lista.every((e,i)=>e.titulo&&e.nombre&&e.pago>0&&(!i||e.dist>=lista[i-1].dist)));assert.equal(lista[0].titulo,m.cercana().titulo)}
  // Cada persona realista que pide un personaje existe en calle/ (si no, el
  // juego reintenta la carga cada 10 s y el personaje no aparece).
  const pedidas=new Set(gente.lista.map(q=>q.persona).filter(Boolean))

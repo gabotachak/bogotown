@@ -20,7 +20,8 @@ function preferencia(clave){
 const ENVIO=.1,PREMIO=2000
 const COLORES=['#ff5c5c','#4fc3ff','#ffd84f','#7dff9b','#ff8cf0','#4f7dff','#c6ff4f','#4fffe0']
 
-export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,ir}){
+// El panel de la sala vive en el letrero En línea de la pausa (donde); menu la abre ahí y la cierra.
+export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,ir,donde=hud,menu={abrir(){},cerrar(){}}}){
  let ws=null,yo=null,nombre=preferencia('nombre'),sala=opciones.get('sala')||preferencia('sala')||'parche'
  let reloj=0,envio=0,reintento=0,bajas=0,caido=false,estado=null,visto=0,buscarAmigo=false
  // Los que ya estaban al entrar: sólo el recién llegado se corre.
@@ -30,73 +31,90 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
  // ---- Interfaz ----
  const estilo=document.createElement('style')
  estilo.textContent=`#abrirSala{left:var(--mx);top:calc(var(--top) + 70px);border-radius:18px;background:#0b1518d9;color:#90d9ff;padding:8px 14px;font-size:13px;font-weight:650;z-index:5}
-  #enLinea{left:var(--mx);top:calc(var(--top) + 109px);max-height:calc(100dvh - 161px);overflow:auto;touch-action:pan-y;z-index:5;background:#0b1518d9;border-radius:14px;padding:9px 12px;font-size:13px;
-  min-width:170px;max-width:240px;box-shadow:0 3px 13px #0005;pointer-events:auto}
-  #enLinea b{color:#4fc3ff}#enLinea button{padding:5px 11px;border-radius:14px;background:#4fc3ff;color:#06202c;font-weight:700;margin-top:6px}
-  #enLinea button.gris{background:#ffffff26;color:#fff}#enLinea ul{list-style:none;margin:6px 0 0;padding:0}
-  #enLinea button.ir{margin:0 0 0 6px;padding:2px 9px}#enLinea li{display:flex;justify-content:space-between;gap:10px}#enLinea li i{font-style:normal;opacity:.8}
-  #enLinea input{box-sizing:border-box;width:100%;margin-top:5px;padding:6px 8px;border-radius:9px;border:1px solid #ffffff40;background:#0006;color:#fff;font:inherit}
-  #enLinea small{display:block;opacity:.7;margin-top:4px}
   @media(pointer:coarse),(max-width:730px){
    #abrirSala{left:auto;right:var(--mx);top:calc(var(--top) + 97px);padding:7px 12px;font-size:12px}
-   #enLinea{left:auto;right:var(--mx);top:calc(var(--top) + 131px);max-height:calc(100dvh - var(--top) - 161px)}
-   #enLinea input{font-size:16px}
   }
   /* Celular acostado: no hay alto para otra fila, así que el botón va junto a los de arriba. */
   @media(pointer:coarse) and (max-height:480px){
    #abrirSala{left:auto;right:calc(max(14px,env(safe-area-inset-right)) + 194px);top:calc(var(--top) + 6px)}
-   #enLinea{left:auto;right:var(--mx);top:calc(var(--top) + 96px);max-height:calc(100dvh - var(--top) - 126px)}
   }`
  document.head.appendChild(estilo)
  const panel=document.createElement('div')
  panel.id='enLinea'
+ const salaCol=document.createElement('div')
+ salaCol.className='columna sala-col'
  const abrir=document.createElement('button')
- abrir.id='abrirSala';abrir.setAttribute('aria-controls',panel.id)
- function mostrar(abierto){
-  panel.hidden=!abierto
-  abrir.setAttribute('aria-expanded',String(abierto))
-  abrir.textContent=abierto?tr('Ocultar panel ×'):yo?tr('Mi sala'):tr('Jugar en línea')
- }
- abrir.onclick=()=>mostrar(panel.hidden)
+ abrir.id='abrirSala';abrir.onclick=()=>menu.abrir()
  hud.appendChild(abrir)
- mostrar(opciones.has('sala'))
- // Que escribir el nombre no mueva al jugador ni dispare atajos
- for(const ev of ['keydown','keyup'])panel.addEventListener(ev,e=>e.stopPropagation())
+ // Que escribir el nombre no mueva al jugador ni dispare atajos. Fuera de los campos, Esc y P siguen hasta la pausa.
+ for(const ev of ['keydown','keyup'])panel.addEventListener(ev,e=>{
+  if(e.target.matches?.('input')||!['Escape','KeyP'].includes(e.code))e.stopPropagation()
+ })
  panel.addEventListener('pointerdown',e=>e.stopPropagation())
- hud.appendChild(panel)
+ panel.appendChild(salaCol)
+ donde.appendChild(panel)
 
+ // La charla de la sala no se rehace al repintar: así no se pierde lo escrito.
+ const charla=document.createElement('div')
+ charla.className='columna charla';charla.hidden=true
+ charla.innerHTML=`<ul class="historial" aria-live="polite"></ul><form><label class="renglon campo" data-c="mensaje"><span>${tr('Chat')}</span><input class="mensaje" data-texto maxlength="120" autocomplete="off" placeholder="${tr('Escribe un mensaje')}"></label></form><div class="frases"></div>`
+ panel.appendChild(charla)
+ const historial=charla.querySelector('.historial'),mensaje=charla.querySelector('.mensaje'),frases=charla.querySelector('.frases')
+ const escribir=e=>{e?.preventDefault();mandar(mensaje.value);mensaje.value=''}
+ charla.querySelector('form').onsubmit=escribir
+ mensaje.addEventListener('mando-aceptar',()=>escribir())
+ // Errores y sala llena se ven en la misma tabla: con la pausa puesta, los avisos del juego quedan detrás.
+ let aviso='',grave=false
+ const avisar=(t,error=false)=>{aviso=t;grave=error;say(t)}
+ const nBajas=n=>tr(n===1?'{n} baja':'{n} bajas',{n})
+
+ const claveDe=r=>(r?.dataset?.c||'')+'|'+(r?.dataset?.id||'')
  function pintar(){
+  abrir.textContent=yo?tr('Mi sala'):tr('Jugar en línea')
+  const foco=document.activeElement,dentro=!!foco&&!!salaCol.contains?.(foco),antes=dentro?claveDe(foco.closest('.renglon')):''
+  const nota=aviso?`<p class="nota ${grave?'alerta':'aviso'}" role="${grave?'alert':'status'}">${esc(aviso)}</p>`:''
+  panel.classList.toggle('dos',!!yo);charla.hidden=!yo
   if(!ws){
-   panel.innerHTML=`<b>${tr('Jugar en línea')}</b>
-    <input class="nombre" placeholder="${tr('Tu nombre')}" maxlength="18" value="${esc(nombre)}">
-    <input class="sala" placeholder="${tr('Sala')}" maxlength="32" value="${esc(sala)}">
-    <button class="entrar">${tr('Entrar')}</button><small>${tr('Al entrar compartes tu nombre y posición en el juego con los demás de la sala.')}</small>`
-   panel.querySelector('.entrar').onclick=()=>{
-    nombre=panel.querySelector('.nombre').value.trim().slice(0,18)||tr('Jugador')
-    sala=(panel.querySelector('.sala').value.trim().toLowerCase().replace(/[^\w-]/g,'')||'parche').slice(0,32)
+   salaCol.innerHTML=`<p class="nota">${tr('Tú y tus amigos se ven en la ciudad si entran a la misma sala.')}</p>${nota}
+    <label class="renglon campo${nombre?'':' inicial'}" data-c="nombre"><span>${tr('Tu nombre')}</span><input class="nombre" data-texto maxlength="18" autocomplete="off" value="${esc(nombre)}"></label>
+    <label class="renglon campo" data-c="sala"><span>${tr('Sala')}</span><input class="sala" data-texto maxlength="32" autocomplete="off" value="${esc(sala)}"></label>
+    <button class="renglon grande larga entrar${nombre?' inicial':''}" data-c="entrar">${tr('Entrar')}</button>
+    <p class="nota">${tr('Al entrar compartes tu nombre y posición en el juego con los demás de la sala.')}</p>`
+   const entrar=()=>{
+    nombre=salaCol.querySelector('.nombre').value.trim().slice(0,18)||tr('Jugador')
+    sala=(salaCol.querySelector('.sala').value.trim().toLowerCase().replace(/[^\w-]/g,'')||'parche').slice(0,32)
     try{localStorage.setItem('bogotown.nombre',nombre);localStorage.setItem('bogotown.sala',sala)}catch{}
-    buscarAmigo=true;conectar(true)
+    aviso='';buscarAmigo=true;conectar(true)
    }
-   return
+   salaCol.querySelector('.entrar').onclick=entrar
+   for(const k of ['.nombre','.sala'])salaCol.querySelector(k).onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();entrar()}}
+  }else{
+   const lista=[...otros.values()].map(o=>`<button class="renglon ir" data-c="ir" data-id="${esc(o.id)}"><span style="color:${o.color}">${esc(o.nombre||'…')}</span><span class="valor"><small>${nBajas(o.bajas||0)}</small>${tr('Ir')}</span></button>`).join('')
+   salaCol.innerHTML=`<p class="nota cabeza"><b>${tr('Sala {sala}',{sala:esc(sala)})}</b>${yo?tr('en línea'):tr('conectando…')}</p>${nota}
+    <button class="renglon azul invitar inicial" data-c="invitar">${tr('Copiar invitación')}</button>
+    <p class="yo"><span>${tr('{nombre} (tú)',{nombre:esc(nombre)})}</span><small>${nBajas(bajas)}</small></p>${lista}
+    <button class="renglon verde partida" data-c="partida">${partida?tr('Partida en juego'):tr('Empezar partida')}<small>${tr('10 bajas · 5 min')}</small></button>
+    <button class="renglon rosa salir" data-c="salir">${tr('Salir de la sala')}</button>`
+   salaCol.querySelector('.invitar').onclick=()=>{
+    const url=new URL(location.href);url.pathname=sinIdioma(url.pathname);url.search='?sala='+encodeURIComponent(sala)
+    const copiada=()=>{avisar(tr('Invitación copiada: {url}',{url:url.href}));pintar()}
+    navigator.clipboard?.writeText(url.href).then(copiada,()=>{avisar(url.href);pintar()})
+   }
+   salaCol.querySelector('.salir').onclick=()=>desconectar(false)
+   for(const b of salaCol.querySelectorAll('.ir'))b.onclick=()=>{
+    const o=otros.get(b.dataset.id)
+    if(!o?.listo){avisar(tr('Todavía no se sabe dónde está'));pintar();return}
+    irCon(o)
+   }
+   const boton=salaCol.querySelector('.partida')
+   boton.disabled=!!partida
+   boton.onclick=()=>{if(partida||!yo)return;enviar({t:'partida',dura:300,meta:10});empezarPartida(300,10,'')}
   }
-  const lista=[...otros.values()].map(o=>`<li><span style="color:${o.color}">${esc(o.nombre||'…')}</span><i>${tr('{n} bajas',{n:o.bajas||0})} <button class="ir" data-id="${esc(o.id)}">${tr('Ir')}</button></i></li>`).join('')
-  panel.innerHTML=`<b>${tr('Sala {sala}',{sala:esc(sala)})}</b> · ${yo?tr('en línea'):tr('conectando…')}
-   <ul><li><span>${tr('{nombre} (tú)',{nombre:esc(nombre)})}</span><i>${tr('{n} bajas',{n:bajas})}</i></li>${lista}</ul>
-   <button class="partida">${partida?tr('Partida en juego'):tr('Empezar partida (10 bajas · 5 min)')}</button>
-   <button class="invitar">${tr('Copiar invitación')}</button> <button class="gris salir">${tr('Salir')}</button>`
-  panel.querySelector('.invitar').onclick=()=>{
-   const url=new URL(location.href);url.pathname=sinIdioma(url.pathname);url.search='?sala='+encodeURIComponent(sala)
-   navigator.clipboard?.writeText(url.href).then(()=>say(tr('Invitación copiada: {url}',{url:url.href})),()=>say(url.href))
+  // Repintar no le quita el sitio a quien está en la tabla.
+  if(dentro){
+   const r=[...salaCol.querySelectorAll('.renglon')].find(r=>claveDe(r)===antes&&!r.disabled)||salaCol.querySelector('.inicial')
+   ;(r?.querySelector('input')||r)?.focus({preventScroll:true})
   }
-  panel.querySelector('.salir').onclick=()=>desconectar(false)
-  for(const b of panel.querySelectorAll('.ir'))b.onclick=()=>{
-   const o=otros.get(b.dataset.id)
-   if(!o?.listo){say(tr('Todavía no se sabe dónde está'));return}
-   irCon(o)
-  }
-  const boton=panel.querySelector('.partida')
-  boton.disabled=!!partida
-  boton.onclick=()=>{if(partida||!yo)return;enviar({t:'partida',dura:300,meta:10});empezarPartida(300,10,'')}
  }
  const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))
 
@@ -138,7 +156,7 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
   if(marcador.innerHTML!==html)marcador.innerHTML=html
   if(partida.resta<=0||lider.bajas>=partida.meta){
    const empate=t.length>1&&t[1].bajas===lider.bajas
-   final.innerHTML=`${empate?tr('Empate'):tr('Ganó {nombre}',{nombre:esc(lider.nombre.replace(' (tú)',''))})}<ol>${t.map(j=>`<li>${esc(visible(j))} · ${tr('{n} bajas',{n:j.bajas})}</li>`).join('')}</ol><button>${tr('Seguir jugando')} ${glifo('A')}</button>`
+   final.innerHTML=`${empate?tr('Empate'):tr('Ganó {nombre}',{nombre:esc(lider.nombre.replace(' (tú)',''))})}<ol>${t.map(j=>`<li>${esc(visible(j))} · ${nBajas(j.bajas)}</li>`).join('')}</ol><button>${tr('Seguir jugando')} ${glifo('A')}</button>`
    final.querySelector('button').onclick=()=>{final.hidden=true}
    final.hidden=false
    partida=null;marcador.hidden=true
@@ -152,6 +170,7 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
  const chat=document.createElement('div')
  chat.id='chat';chat.innerHTML=`<ul></ul><form hidden><input maxlength="120" autocomplete="off"><div class="rapidas"></div></form>`
  hud.appendChild(chat)
+ for(const [i,r] of RAPIDAS.entries()){const b=document.createElement('button');b.type='button';b.className='renglon frase';b.setAttribute('data-c','frase');b.setAttribute('data-id',i);b.textContent=r;b.onclick=()=>mandar(r);frases.appendChild(b)}
  const lista=chat.querySelector('ul'),form=chat.querySelector('form'),caja=form.querySelector('input')
  for(const r of RAPIDAS){const b=document.createElement('button');b.type='button';b.textContent=r;b.onclick=()=>{mandar(r);cerrarChat()};form.querySelector('.rapidas').appendChild(b)}
  // Con mando no hay Esc: un botón para cerrar.
@@ -174,6 +193,13 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
   li.innerHTML=(quien?`<b style="color:${color}">${esc(quien)}</b>`:'')+`<span${quien?'':` style="color:${color}"`}>${esc(texto)}</span>`
   lista.appendChild(li)
   while(lista.children.length>7)lista.firstChild.remove()
+  // En la tabla queda el historial; lo de otros entra como texto, nunca como HTML.
+  const fila=document.createElement('li'),de=document.createElement('b'),que=document.createElement('span')
+  de.textContent=quien;(quien?de:que).style.color=color;que.textContent=texto
+  if(quien)fila.appendChild(de)
+  fila.appendChild(que);historial.appendChild(fila)
+  while(historial.children.length>40)historial.firstChild.remove()
+  historial.scrollTop=historial.scrollHeight
   setTimeout(()=>li.classList.add('viejo'),12000)
   setTimeout(()=>li.remove(),13200)
  }
@@ -206,7 +232,7 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
   otros.clear();antes.clear()
   partida=null;bajas=0;marcador.hidden=final.hidden=true
   abrirChat.hidden=true;cerrarChat();caja.value=''
-  lista.replaceChildren()
+  lista.replaceChildren();historial.replaceChildren();mensaje.value=''
  }
  // Con la sala llena el servidor rechaza la conexión antes de abrirla, igual que si no hay red. En los dos casos se
  // prueban las salas -2 a -5 y se vuelve a la pedida. Quien ya había entrado espera la suya, para no separarse.
@@ -215,7 +241,7 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
   desconectar(true)
   if(nueva){pedida=sala;intento=1;entro=false}
   let w,abrio=false
-  try{w=new WebSocket(SERVIDOR+'/sala/'+encodeURIComponent(sala))}catch{pintar();say(tr('No se pudo conectar a la sala'));return}
+  try{w=new WebSocket(SERVIDOR+'/sala/'+encodeURIComponent(sala))}catch{avisar(tr('No se pudo conectar a la sala'),true);pintar();return}
   ws=w;yo=null;pintar()
   w.onmessage=e=>{if(ws!==w||typeof e.data!=='string'||e.data.length>8192)return;let m;try{m=JSON.parse(e.data)}catch{return};recibir(m)}
   w.onopen=()=>{abrio=true}
@@ -223,7 +249,8 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
    if(ws!==w)return
    const otra=!abrio&&!entro&&globalThis.navigator?.onLine!==false
    if(otra){intento=intento%5+1;sala=intento>1?pedida.slice(0,30)+'-'+intento:pedida}
-   limpiarSala();yo=null;mostrar(!panel.hidden);pintar()
+   aviso=abrio||entro?tr('Se cayó la conexión. Reintentando…'):tr('No se pudo conectar a la sala');grave=true
+   limpiarSala();yo=null;pintar()
    // Reintenta en silencio si se cayó la conexión
    reintento=setTimeout(()=>{if(ws===w)conectar()},otra&&intento>1?250:2500)
   }
@@ -234,7 +261,7 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
   const w=ws;ws=null;yo=null
   try{w?.close()}catch{}
   limpiarSala()
-  if(!silencio){sala=pedida||sala;mostrar(false);pintar();say(tr('Saliste de la sala'))}
+  if(!silencio){sala=pedida||sala;aviso='';pintar();say(tr('Saliste de la sala'))}
  }
  function enviar(m){if(ws?.readyState===1)ws.send(JSON.stringify(m))}
  function enviarPosicion(quieto){
@@ -253,7 +280,8 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
  }
  function irCon(o){
   const [x,z,a]=frente(o.meta)
-  mostrar(false);ir?.(x,z,a,tr('Con {nombre}',{nombre:o.nombre||tr('tu amigo')}))
+  // Se sale a la calle antes de viajar: en pausa no se puede ir.
+  menu.cerrar();ir?.(x,z,a,tr('Con {nombre}',{nombre:o.nombre||tr('tu amigo')}))
  }
  // Si coinciden en el mismo punto, quien llega de último queda a la vista del
  // otro, en el andén si se puede.
@@ -272,10 +300,11 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
   if(m.t==='hola'){
    if(yo||m.de||typeof m.id!=='string'||!Array.isArray(m.jugadores)||m.jugadores.length>15||
       m.jugadores.some(j=>typeof j?.id!=='string'||typeof j.nombre!=='string'))return
-   yo=m.id;mostrar(false);enviar({t:'entrar',nombre});enviarPosicion()
+   yo=m.id;aviso='';enviar({t:'entrar',nombre});enviarPosicion()
    for(const j of m.jugadores){antes.add(j.id);const o=otro(j.id);o.nombre=j.nombre.slice(0,18);etiquetar(o)}
    const desviada=!entro&&sala!==pedida;entro=true
-   say(desviada?tr('No se pudo entrar a {llena}. Quedaste en la sala {sala}.',{llena:pedida,sala}):m.jugadores.length?tr('Entraste a la sala {sala} · {nombres}',{sala,nombres:m.jugadores.map(j=>j.nombre).join(', ')}):
+   if(desviada)grave=false,aviso=tr('No se pudo entrar a {llena}. Quedaste en la sala {sala}.',{llena:pedida,sala})
+   say(desviada?aviso:m.jugadores.length?tr('Entraste a la sala {sala} · {nombres}',{sala,nombres:m.jugadores.map(j=>j.nombre).join(', ')}):
     tr('Entraste a la sala {sala} · invita a tus amigos',{sala}))
    pintar();return
   }
@@ -456,6 +485,8 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
   // Para el mapa grande (G)
   puntos:()=>[...otros.values()].filter(o=>o.listo).map(o=>({x:o.ahora.x,z:o.ahora.z,nombre:o.nombre||'…',color:o.color})),
   get activo(){return !!yo},
+  // Para el menú de pausa: en qué sala se está y con cuántos, y abrir el panel listo para escribir.
+  get sala(){return yo?{nombre:sala,personas:otros.size+1}:null},
   // Llamado por accion.js en cada disparo propio
   tiro(x,y,z,tx,ty,tz){if(yo)enviar({t:'tiro',x:+x.toFixed(2),y:+y.toFixed(2),z:+z.toFixed(2),tx:+tx.toFixed(2),ty:+ty.toFixed(2),tz:+tz.toFixed(2)})},
   actualizar(dt,propio){

@@ -30,6 +30,7 @@ The data was reprojected, cropped and simplified. Data derived from OpenStreetMa
 - **Textures and skies:** [Poly Haven](https://polyhaven.com/license) and [ambientCG](https://ambientcg.com), CC0.
 - **Sports car engine:** [Generic V8 Engine Sound](https://opengameart.org/content/generic-v8-engine-sound) by DerMeehdrescher / Meehdrescher Studios. Our adaptation, `dist/calle/v8.bin`, is [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 - **Announcements and crowd murmur:** synthetic voices by ElevenLabs. The announcements are fictional.
+- **HUD lettering:** [Londrina Solid](https://github.com/marcelommp/Londrina-Typeface) by Marcelo Magalhães (The Londrina Solid Authors), [SIL Open Font License 1.1](dist/letra/londrina.txt).
 - **Rendering engine:** [Three.js](https://threejs.org), [MIT](dist/three.txt).
 - **HLS playback:** [hls.js](https://github.com/video-dev/hls.js) 1.7.5 (light build, unmodified, from npm), [Apache 2.0](dist/hls.txt).
 - **Radio stations:** the in-car radio links to each station's own live stream and plays it from their servers; nothing is recorded or redistributed. Names and trademarks belong to their owners. No permission has been requested. The Colombia Estéreo stream (`radiolatina.info`) is the one used by the player on the Colombian Army's own site, `ejercito.mil.co`.

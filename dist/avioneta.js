@@ -6,7 +6,7 @@ import {tableroVuelo} from './tableroAvioneta.js'
 import {motorAvioneta} from './motorAvioneta.js'
 import {explosion} from './explosion.js'
 import {tr,region} from './idioma.js'
-import {segun} from './leyendas.js'
+import {segun,escribir} from './leyendas.js'
 const {sin,cos,atan2,hypot,abs,min,max,exp,sqrt,PI}=Math
 const clip=(x,a,b)=>min(b,max(a,x)),giro=a=>atan2(sin(a),cos(a)),G=9.81
 
@@ -156,7 +156,7 @@ export function crear({T,scene,camera,p,altura,pendiente,cargarPagina,enMapa,say
   const edificio=golpe&&(!e.tierra||nuevo&&e.u>8)
   if(nuevo&&!edificio){
    Object.assign(e,{x,z,y,a,gas:0,u:e.u>0?-max(1.5,.35*e.u):0})
-   say(segun(tr('Chocaste rodando · Gira con A o D y vuelve a acelerar'),tr('Chocaste rodando · Gira con LB o RB y vuelve a acelerar')))
+   say(segun(tr('Chocaste rodando · Gira con A o D y vuelve a acelerar'),tr('Chocaste rodando · Gira con [LB] o [RB] y vuelve a acelerar')))
   }
   // Contra un edificio, o contra el suelo a más de 8 m/s, no se sale vivo. Se queda ahí hasta reponer().
   if(alEstrellarse&&(edificio||t?.tipo==='siniestro'&&t.golpe>8)){
@@ -206,8 +206,8 @@ export function crear({T,scene,camera,p,altura,pendiente,cargarPagina,enMapa,say
   if(!e.tierra)return e.perdida?segun(tr('Suelta ↓ y baja la nariz con ↑'),tr('Baja la nariz: empuja el stick izquierdo'))
    :segun(tr('↓ sube la nariz · ↑ la baja · ← → inclinan'),tr('Stick atrás sube la nariz · adelante la baja · a los lados inclina'))
   if(e.u>=34)return segun(tr('YA: mantén ↓ y suéltala al despegar'),tr('YA: hala el stick izquierdo y suéltalo al despegar'))
-  if(m.freno&&e.gas>0)return segun(tr('Suelta Espacio: estás frenando'),tr('Suelta LT: estás frenando'))
-  if(e.gas<.95)return segun(tr('Mantén W hasta POT 100 %'),tr('Mantén RT hasta POT 100 %'))
+  if(m.freno&&e.gas>0)return segun(tr('Suelta Espacio: estás frenando'),tr('Suelta [LT]: estás frenando'))
+  if(e.gas<.95)return segun(tr('Mantén W hasta POT 100 %'),tr('Mantén [RT] hasta POT 100 %'))
   return segun(tr('Acelerando: con {n} kt mantén ↓ para despegar',{n:Math.round(34*1.94384)}),tr('Acelerando: con {n} kt hala el stick izquierdo para despegar',{n:Math.round(34*1.94384)}))
  }
  function instrumentos(){
@@ -217,7 +217,7 @@ export function crear({T,scene,camera,p,altura,pendiente,cargarPagina,enMapa,say
   if(c.vista===1)pintarCabina(datos)
   pintar(datos)
   const texto=consejo()
-  if(!window.resultadoVuelo&&tablero.textContent!==texto)tablero.textContent=texto
+  if(!window.resultadoVuelo)escribir(tablero,texto)
  }
  // Una vez por cuadro, dentro o fuera de la avioneta.
  function actualizar(dt){
