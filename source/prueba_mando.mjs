@@ -1,7 +1,7 @@
 // node source/prueba_mando.mjs. Mando, teclado, ratón y páginas simulados, sin navegador.
 import assert from 'node:assert/strict'
 import {readFileSync,readdirSync} from 'node:fs'
-import {mando,zonaMuerta,segun,doble,glifo} from '../dist/mando.js'
+import {mando,zonaMuerta,segun,doble,glifo,escribir,conGlifos} from '../dist/mando.js'
 const cerca=(a,b,que)=>assert.ok(Math.abs(a-b)<1e-6,(que||'')+' '+a+' ≠ '+b)
 
 // --- Página de mentira ----------------------------------------------------------------------
@@ -392,4 +392,15 @@ const [A,B,X,Y,LB,RB,LT,RT,VISTA,MENU,L3,R3,ARRIBA,ABAJO,IZQ,DER]=[0,1,2,3,4,5,6
 assert.match(glifo('←'),/role="img" aria-label="Cruceta izquierda"/);assert.match(glifo('↔'),/aria-label="Cruceta izquierda y derecha"/)
 assert.doesNotMatch(glifo('A'),/aria-label/)
 for(const k of readFileSync(new URL('../dist/index.html',import.meta.url),'utf8').match(/<kbd data-b="[↑↓←→]"[^>]*>/g))assert.match(k,/aria-label="Cruceta /,k)
+// Los botones nombrados en un aviso salen como dibujo; el resto del texto entra como texto, no como HTML.
+{
+ const nodo={hijos:[],set textContent(s){this.hijos=s?[s]:[]},get textContent(){return this.hijos.filter(h=>typeof h==='string').join('')},
+  get firstElementChild(){return this.hijos.find(h=>typeof h==='object')},append(h){this.hijos.push(h)},
+  ownerDocument:{createElement:()=>({dataset:{},atributos:{},setAttribute(n,v){this.atributos[n]=v}})}}
+ escribir(nodo,'<b>Ana</b> sin botones [x]');assert.deepEqual(nodo.hijos,['<b>Ana</b> sin botones [x]'])
+ escribir(nodo,'[↓] para camellar · [Y]');const [,cruz,,y]=nodo.hijos
+ assert.equal(nodo.textContent,' para camellar · ');assert.equal(cruz.dataset.b,'↓');assert.equal(cruz.atributos['aria-label'],'Cruceta abajo');assert.equal(y.dataset.b,'Y')
+ escribir(nodo,'[↓] para camellar · [Y]');assert.equal(nodo.hijos[1],cruz,'el mismo aviso no se rehace')
+ assert.equal(conGlifos('Gira con [LB]'),'Gira con '+glifo('LB'))
+}
 console.log('mando: juego, alternancia, menús, teclado en pantalla, créditos, cursor del mapa y textos')

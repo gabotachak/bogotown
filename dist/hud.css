@@ -110,8 +110,8 @@ body:has(>#rueda:not([hidden])) #hud #hint{visibility:hidden}
  /* La radio va arriba al centro, bajo los letreros; mientras está, los demás avisos bajan un puesto. */
  #hud #avisoRadio{top:calc(204*var(--u));bottom:auto}
  #hud:has(#marcador:not([hidden])) #avisoRadio{top:calc(262*var(--u))}
- #hud:has(#avisoRadio.visible) #toast{top:calc(204*var(--u) + max(72px,7vmin + 14px))}
- #hud:has(#marcador:not([hidden])):has(#avisoRadio.visible) #toast{top:calc(262*var(--u) + max(72px,7vmin + 14px))}
+ #hud:has(#avisoRadio.visible) #toast{top:calc(204*var(--u) + max(88px,8.4vmin + 24px))}
+ #hud:has(#marcador:not([hidden])):has(#avisoRadio.visible) #toast{top:calc(262*var(--u) + max(88px,8.4vmin + 24px))}
  #hud #lectura:not(.prueba){top:var(--top)}
  #hud #toast{padding:calc(10*var(--u)) calc(24*var(--u)) calc(12*var(--u));border-width:calc(4*var(--u));font-size:max(17px,calc(27*var(--u)));line-height:1.15;max-width:min(62vw,calc(860*var(--u)))}
  #hud:has(#marcador:not([hidden])) #toast{top:calc(262*var(--u))}
@@ -163,11 +163,11 @@ body:has(>#rueda:not([hidden])) #hud #hint{visibility:hidden}
  #dock.anclado:before{content:'';position:absolute;left:calc(-24*var(--u));top:calc(-66*var(--u));width:calc(120*var(--u));height:calc(96*var(--u));background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 96'%3E%3Cg fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M100 10Q36 14 22 80M22 80 10 56M22 80 46 64' stroke='%230d0d0f' stroke-width='18'/%3E%3Cpath d='M100 10Q36 14 22 80M22 80 10 56M22 80 46 64' stroke='%23ffe11a' stroke-width='9'/%3E%3C/g%3E%3C/svg%3E") 0 0/100% 100%}
 
  /* Los controles se leen al empezar y luego dejan ver la calle; siguen completos en la pausa. */
- #hud #hint{left:50%;bottom:var(--bot);transform:translateX(-50%);padding:0;background:none;border-radius:0;gap:7px;font:400 max(14px,calc(17*var(--u)))/1 var(--letra);letter-spacing:.03em;white-space:nowrap;-webkit-text-stroke:4px var(--negro);paint-order:stroke fill}
+ #hud #hint{left:50%;bottom:var(--bot);transform:translateX(-50%);padding:0;background:none;border-radius:0;gap:7px;font:400 max(14px,calc(25*var(--u)))/1 var(--letra);letter-spacing:.03em;white-space:nowrap;-webkit-text-stroke:4px var(--negro);paint-order:stroke fill}
  #hint>*>*{animation:guardar .6s 14s forwards}
- #hud #hint kbd{-webkit-text-stroke:0;background:var(--negro);color:var(--blanco);border:2px solid var(--blanco);border-radius:6px;padding:3px 6px;font:400 max(13px,calc(15*var(--u)))/1 var(--letra)}#hud #hint .ancho{display:none}
+ #hud #hint kbd{-webkit-text-stroke:0;background:var(--negro);color:var(--blanco);border:2px solid var(--blanco);border-radius:6px;padding:3px 6px;font:400 max(13px,calc(21*var(--u)))/1 var(--letra)}#hud #hint .ancho{display:none}
  #hud #hint kbd[data-b]{padding:0 5px;font-weight:900;line-height:20px}#hud #hint kbd:is([data-b=A],[data-b=B],[data-b=X],[data-b=Y],[data-b=L],[data-b=R],[data-b=L3],[data-b=R3]){border-radius:50%}
- body.mando #hud #hint{gap:12px;font-size:max(16px,calc(23*var(--u)))}body.mando #hud #hint kbd[data-b]{min-width:1.5em;height:1.5em;font-size:.85em;line-height:1.3em}
+ body.mando #hud #hint{gap:12px;max-width:60vw;font-size:max(16px,calc(30*var(--u)))}body.mando #hud #hint kbd[data-b]{min-width:1.5em;height:1.5em;font-size:.85em;line-height:1.3em}
  /* Los de la avioneta son más largos: suben para no tocar la velocidad. */
  body:has(#panelVuelo:not([hidden])) #hud #hint{bottom:calc(var(--bot) + 150*var(--u))}
  @media(max-width:1150px){body.driving #hud #hint{display:none}}

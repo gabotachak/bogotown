@@ -13,7 +13,7 @@ import {puntoMini} from './personajes.js'
 import {arsenal,pesos} from './arsenal.js'
 import {traffic} from './cars.js'
 import {tr,habla} from './idioma.js'
-import {doble,glifo,segun} from './mando.js'
+import {doble,glifo,segun,conGlifos} from './mando.js'
 
 const LUGARES={
  parque93:{x:393,z:-139.2,nombre:'Parque de la 93'},
@@ -167,7 +167,7 @@ export function misiones({T,scene,p,altura,say,hud,gente:personas}){
   api.sucio=true
  }
  function texto(s){
-  if(s.tipo==='carro')return segun(tr('Consigue un carro (E junto a uno)'),tr('Consigue un carro (Y junto a uno)'))
+  if(s.tipo==='carro')return segun(tr('Consigue un carro (E junto a uno)'),tr('Consigue un carro ([Y] junto a uno)'))
   if(s.tipo==='varios')return tr('{texto} · faltan {n}',{texto:tr(s.texto)||tr('Pasa por todos los puntos'),n:pendientes.size})
   return tr(s.texto)||tr('Llega a {lugar}',{lugar:tr(lugar(s.lugar).nombre)})
  }
@@ -240,7 +240,7 @@ export function misiones({T,scene,p,altura,say,hud,gente:personas}){
    const t=seg===null?null:Math.max(0,Math.ceil(seg))
    const tiempo=t===null?'':`<span class="tiempo${t<=15?' apurado':''}">⏱ ${Math.floor(t/60)}:${String(t%60).padStart(2,'0')}</span>`
    const n=actual.pasos.length
-   html=`<b>${tr(actual.titulo)}</b><div class="obj">${texto(s)}</div><div class="meta"><span>${n>1?tr('Paso {n} de {total}',{n:paso+1,total:n}):''}${n>1&&dist!=null?' · ':''}${dist!=null?Math.round(dist)+' m':''}</span>${tiempo}</div>`
+   html=`<b>${tr(actual.titulo)}</b><div class="obj">${conGlifos(texto(s))}</div><div class="meta"><span>${n>1?tr('Paso {n} de {total}',{n:paso+1,total:n}):''}${n>1&&dist!=null?' · ':''}${dist!=null?Math.round(dist)+' m':''}</span>${tiempo}</div>`
   }
   if(html!==ultimoPanel){panel.classList.toggle('activa',!!actual);panel.innerHTML=html;ultimoPanel=html}
  }

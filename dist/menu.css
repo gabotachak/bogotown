@@ -118,7 +118,20 @@ body:has(#help:not([hidden])) #hud{visibility:hidden}
  body.mando #senales{gap:calc(14*var(--u));padding-left:calc(var(--izq) - 34*var(--u));padding-right:calc(var(--izq) - 34*var(--u))}
  body.mando #senales:before,body.mando #senales:after{content:'LB';flex:none;box-sizing:border-box;width:max(34px,calc(54*var(--u)));height:max(30px,calc(44*var(--u)));margin-top:calc(22*var(--u));background:var(--negro);color:var(--blanco);border:2px solid var(--blanco);border-radius:8px;text-align:center;font:900 max(16px,calc(28*var(--u)))/1 var(--letra);letter-spacing:.02em;line-height:max(26px,calc(40*var(--u)))}
  body.mando #senales:after{content:'RB'}
- body.mando #cubo{bottom:calc(12*var(--u) + 44px)}
+ /* La leyenda se corre a la izquierda del timón, para no montarse en la plata ni en el arco. Está fuera de #help: repite su --u. */
+ body.mando:has(#help:not([hidden])) #leyenda{right:calc(560*clamp(.54px,.2px + .58*min(100vw/1440,100dvh/900),1.3px))}
+ /* La lista de controles pide sitio: la tabla se ensancha, va en tres columnas y la estrella le cede el lugar. */
+ #colgada:has(#controles[open]){width:calc(1320*var(--u))}
+ #help:has(#controles[open]) #menuLibres{visibility:hidden}
+ /* La lista llena la tabla: el tablero no le come el borde y abajo no asoma medio renglón. */
+ #panel:has(#controles[open]){max-height:calc(85dvh - 345*var(--u))}
+ #controles[open]{min-height:calc(85dvh - 363*var(--u))}
+ #controles section{display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:auto 1fr;column-gap:calc(1.4*var(--borde));align-items:start}
+ #controles section>div{grid-row:1/3}#controles section>div:nth-child(n+3){grid-column:3;grid-row:auto}
+ #controles dl{columns:auto;font-size:calc(var(--letrita)*1.15)}
+ #controles dl div{padding:1px 0}#controles section{padding-bottom:0}
+ #controles kbd[data-b]{min-width:1.45em;height:1.45em;font-size:.8em;line-height:1.25em}
+ @media (min-height:900px){#controles dl div{padding:.1em 0}#controles kbd[data-b]{font-size:.9em}}
 }
 
 /* Ventana angosta con ratón: --u ya no baja más, así que los letreros se ajustan al ancho. */

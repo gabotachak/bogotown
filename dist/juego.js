@@ -10,7 +10,7 @@ import {superficiesSalto} from './salto.js'
 import {accion} from './accion.js'
 import {infraestructura,corte94} from './pisos.js'
 import {mirada,orientar} from './mirada.js'
-import {mando,segun,doble,glifo} from './mando.js'
+import {mando,segun,doble,glifo,escribir} from './mando.js'
 import {circular} from "./rodantes.js"
 import {anticipoTransito,transito,limpiarTransito,zonaExterior,rutaLigera,muestraLigera} from './transito.js'
 import {repartirSubidas} from './subidas.js'
@@ -407,7 +407,7 @@ let raton,joy
 const {sin,cos,hypot,abs,min,max}=Math
 let lastMsg=0,timeout,ultimoChoque=-1000
 function say(str){
- clearTimeout(timeout);let t=$('#toast');t.textContent=str;t.style.opacity=1;timeout=setTimeout(()=>t.style.opacity=0,2310)
+ clearTimeout(timeout);let t=$('#toast');escribir(t,str);t.style.opacity=1;timeout=setTimeout(()=>t.style.opacity=0,2310)
 }
 const puedeSonar=()=>sound&&!paused&&!viajando&&!document.hidden
 const radio=radioAlVolante(document,{p,puede:puedeSonar,say,movil:mobile,contexto:()=>ac})
@@ -921,7 +921,7 @@ raton=mirada(view,{
 })
 joy=mando(document,{p,radio,menu:menuPausa,
  disponible:()=>cargaInicial.hidden&&!viajando,limpia:()=>clean,
- avisar:()=>{$('#sinMando').hidden=true;say(tr('Mando conectado · Los controles están en la pausa (Menu)'))},
+ avisar:()=>{$('#sinMando').hidden=true;say(tr('Mando conectado · Los controles están en la pausa ([Menu])'))},
  desconectado:()=>{if(!paused){pause();$('#sinMando').hidden=false}},
  interfaz:()=>photo(),panorama,enMapa:navegacion.mando,
  mirar:raton.rotar,atacar:jugador.gatillos,saltar:()=>jugador.tecla('Space'),arma:()=>jugador.tecla('KeyQ'),
@@ -1145,7 +1145,7 @@ function tick(now){
    if(step(dt/it,f,side,freno,keys.ShiftLeft||keys.ShiftRight||joy.correr||(!p.seat&&hypot(fwd,right)>.91),piso,jugador.marcha)===2){
      if(diagnostico&&interiorMapa(p.x,p.z,9))diagnostico.espera()
      if(now-lastMsg>3300){
-      say(interiorMapa(p.x,p.z,9)?tr('Cargando la siguiente cuadra…'):segun(tr('Límite del mapa · G para viajar'),tr('Límite del mapa · Cruceta arriba para viajar')));lastMsg=now
+      say(interiorMapa(p.x,p.z,9)?tr('Cargando la siguiente cuadra…'):segun(tr('Límite del mapa · G para viajar'),tr('Límite del mapa · [↑] para viajar')));lastMsg=now
      }
    }
    if(!quieta&&!zonaExterior(p.x,p.z))moveTraffic(dt/it,p,i===it-1)

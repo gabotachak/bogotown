@@ -18,6 +18,22 @@ const cruceta=b=>b==='↑'?tr('Cruceta arriba'):b==='↓'?tr('Cruceta abajo'):b=
 export const glifo=b=>{const n=cruceta(b);return '<kbd class="solo-mando" data-b="'+b+'"'+(n?' role="img" aria-label="'+n+'"':'')+'></kbd>'}
 export const doble=(teclas,botones)=>'<span class="solo-teclas">'+teclas+'</span><span class="solo-mando">'+botones+'</span>'
 
+// Los avisos que nombran un botón lo escriben entre corchetes ([Y]) y aquí se vuelve su dibujo; lo demás entra como texto.
+const BOTONES=/\[(LB|RB|LT|RT|Menu|A|B|X|Y|↑|↓|←|→)\]/g
+export const conGlifos=html=>html.replace(BOTONES,(_,b)=>glifo(b))
+export function escribir(nodo,texto){
+ if(!texto.includes('[')){if(nodo.textContent!==texto)nodo.textContent=texto;return}
+ if(nodo.escrito===texto&&nodo.firstElementChild)return
+ nodo.escrito=texto;nodo.textContent=''
+ texto.split(BOTONES).forEach((t,i)=>{
+  if(!(i%2)){nodo.append(t);return}
+  const k=nodo.ownerDocument.createElement('kbd'),n=cruceta(t)
+  k.dataset.b=t
+  if(n){k.setAttribute('role','img');k.setAttribute('aria-label',n)}
+  nodo.append(k)
+ })
+}
+
 // Paneles que toman el mando, del que va encima al de debajo: el panel, lo que lo cierra y el foco inicial.
 const MENUS=[
  ['#tecladoMando'],['#creditos','#creditos .cerrar','.cerrar'],['#finPartida','#finPartida button'],['#help','#close','#close'],['#barrio','#cerrarMapa'],
