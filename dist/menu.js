@@ -34,9 +34,21 @@ export function menu({pausar,estado,audio,say,mapa,mision,camello,interfaz,zoom}
   const lista=renglones(),primero=lista.find(r=>r.classList.contains('inicial'))??lista[0]
   if(enLetrero){resaltar(primero);letreros[cual].focus({preventScroll:true})}else escoger(primero)
  }
+ // Las tablas lado a lado del letrero (En línea). En el celular van apiladas y se recorren como una sola.
+ const columnas=()=>[...tablas[cual].querySelectorAll('.columna')].filter(c=>!c.hidden)
+ function irA(r){escoger(r);r.scrollIntoView({block:'nearest'})}
  function mover(d){
-  const lista=renglones(),r=lista[(lista.indexOf(elegida)+d+lista.length)%lista.length]
-  escoger(r);r.scrollIntoView({block:'nearest'})
+  let lista=renglones()
+  const cols=columnas(),col=elegida.closest('.columna')
+  if(col&&cols.every(c=>c.offsetWidth)&&new Set(cols.map(c=>c.offsetLeft)).size>1)lista=lista.filter(r=>col.contains(r))
+  irA(lista[(lista.indexOf(elegida)+d+lista.length)%lista.length])
+ }
+ // ←/→ pasan a la otra tabla; entre las frases rápidas, primero de una a otra.
+ function pasar(r,d){
+  const lista=renglones(),vecina=lista[lista.indexOf(r)+d]
+  if(r.matches('.frase')&&vecina?.matches('.frase'))return irA(vecina)
+  const cols=columnas(),otra=cols[cols.indexOf(r.closest('.columna'))+d],destino=otra?lista.filter(x=>otra.contains(x)):[]
+  if(destino.length)irA(destino.find(x=>x.classList.contains('inicial'))??destino[0])
  }
  // Los lados cambian el valor del renglón. En el idioma sólo pasan el foco: escogerlo recarga la página.
  function cambiar(r,d){
@@ -50,6 +62,7 @@ export function menu({pausar,estado,audio,say,mapa,mision,camello,interfaz,zoom}
   }else if(radios.length){const q=siguiente(radios,radios.findIndex(q=>q.checked));q.click();q.focus({preventScroll:true})}
   else if(fichas.length)siguiente(fichas,Math.max(0,fichas.indexOf(document.activeElement))).focus({preventScroll:true})
   else if(r===$('menuSonido'))r.click()
+  else if(r.closest('.columna'))pasar(r,d)
  }
 
  const decir=(id,t)=>{$(id).textContent=t}
@@ -109,7 +122,7 @@ export function menu({pausar,estado,audio,say,mapa,mision,camello,interfaz,zoom}
  })
  // La navegación de la pausa: la usan el teclado y el mando (mando.js). false si la tecla no era de aquí.
  // La sala se repinta sola: el renglón escogido puede haber desaparecido.
- function asegurar(){if(!ayuda.contains(document.activeElement))escoger(ayuda.contains(elegida)?elegida:renglones()[0])}
+ function asegurar(){if(!ayuda.contains(document.activeElement))escoger(ayuda.contains(elegida)&&!elegida.closest('[hidden]')?elegida:renglones()[0])}
  function navegar(code,repetida){
   // En el mapa las flechas son del plano (mapa.js): aquí sólo cambian de letrero.
   const enMapa=cual===MAPA
@@ -129,7 +142,9 @@ export function menu({pausar,estado,audio,say,mapa,mision,camello,interfaz,zoom}
   // En los campos de la sala pasa lo mismo, salvo ↑↓, que cambian de renglón, y Esc, que primero suelta el campo.
   if(e.target.matches?.('[data-texto]')){
    if(e.code==='Escape'){letreros[cual].focus({preventScroll:true});e.preventDefault();e.stopPropagation();return}
-   if(!['ArrowUp','ArrowDown'].includes(e.code))return
+   // ← con el cursor al principio ya no mueve el texto: vuelve a la otra tabla.
+   const alBorde=e.code==='ArrowLeft'&&e.target.selectionStart===0&&e.target.selectionEnd===0
+   if(!alBorde&&!['ArrowUp','ArrowDown'].includes(e.code))return
   }
   if(navegar(e.code,e.repeat))e.preventDefault()
   else if(['Enter','NumpadEnter','Space'].includes(e.code))e.stopPropagation()
@@ -152,7 +167,7 @@ export function menu({pausar,estado,audio,say,mapa,mision,camello,interfaz,zoom}
   },
   // Qué botones sirven en el renglón escogido: A elegir, C cambiar, R desplazar.
   get pie(){
-   const r=elegida,cambia=!!r.querySelector('[type=range],[type=radio],[data-idioma]')||r===$('menuSonido')
+   const r=elegida,cambia=!!r.querySelector('[type=range],[type=radio],[data-idioma]')||r===$('menuSonido')||columnas().length>1
    return (r.querySelector('[type=range],[type=radio]')?'':'A')+(cambia?'C':'')+($('controles').open?'R':'')
   }
  }

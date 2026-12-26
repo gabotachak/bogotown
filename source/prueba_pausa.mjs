@@ -218,6 +218,19 @@ ir('En línea');tecla('ArrowUp');tecla('ArrowDown');assert.equal(doc.activeEleme
 for(const n of tablaLinea.hijos)if(n!==salirSala)n.padre=null
 tablaLinea.hijos=[salirSala];doc.activeElement=null;pausa.elegir();assert.equal(doc.activeElement,salirSala)
 fila.padre=entrar.padre=tablaLinea;tablaLinea.hijos=[fila,entrar,salirSala]
+// En sala son dos tablas: ←/→ pasan de una a otra y ↑↓ se quedan en la suya.
+{
+ const col=(x,...hijos)=>{const c=Object.assign(deSala('div',{class:'columna'}),{offsetWidth:400,offsetLeft:x});for(const n of hijos){n.padre=c;c.hijos.push(n)};return c}
+ const deCol=(clase)=>Object.assign(new Nodo('button'),{attrs:{class:'renglon '+clase}})
+ const invitar=deCol('invitar inicial'),salir=deCol('salir'),campo=deCol('campo'),frase=deCol('frase'),otraFrase=deCol('frase'),antes=tablaLinea.hijos
+ tablaLinea.hijos=[];col(0,invitar,salir);col(500,campo,frase,otraFrase)
+ abrir();pausa.verLinea();assert.equal(elegido(),invitar)
+ tecla('ArrowUp');assert.equal(elegido(),salir,'↑↓ dan la vuelta dentro de la tabla')
+ tecla('ArrowRight');assert.equal(elegido(),campo);assert.ok(pausa.pie.includes('C'))
+ tecla('ArrowDown');tecla('ArrowRight');assert.equal(elegido(),otraFrase);tecla('ArrowLeft');assert.equal(elegido(),frase)
+ tecla('ArrowLeft');assert.equal(elegido(),invitar);assert.equal(puesto(),'En línea')
+ tablaLinea.hijos=antes
+}
 
 // Lo que venía del mando: ocultar la interfaz y el zoom del mapa en Ajustes, el chat en En línea.
 abrir();ir('Ajustes');const zoom=id('zoomMapa');zoom.focus();assert.equal(elegido(),zoom.padre)

@@ -61,7 +61,8 @@ try{
  const gente=personajes(ctx),vida=salud(ctx),m=misiones({...ctx,gente})
  const pausa=[]
  const red=multijugador({...ctx,salud:vida,menu:{abrir:()=>pausa.push('abrir'),cerrar:()=>pausa.push('cerrar')}})
- const panel=hud.children.find(h=>h.id==='enLinea')
+ const [panel,charla]=hud.children.find(h=>h.id==='enLinea').children // la sala y la charla
+ assert.match(panel.innerHTML,/campo inicial" data-c="nombre"/,'sin nombre guardado el foco empieza en el nombre')
  assert.equal(socket,undefined)
  assert.ok(!panel.innerHTML.includes('<prueba>'))
  panel.querySelector('.nombre').value='QA'
@@ -96,7 +97,7 @@ try{
  recibir('x'.repeat(121));assert.equal(lista.children.length,0)
  recibir('<hola>');assert.match(lista.children[0].innerHTML,/&lt;hola&gt;/)
  // En la tabla de la pausa el mensaje ajeno queda en el historial como texto, nunca como HTML.
- const fila=panel.querySelector('.hueco').children[0].querySelector('.historial').children.at(-1)
+ const fila=charla.querySelector('.historial').children.at(-1)
  assert.equal(fila.children.at(-1).textContent,'<hola>');assert.equal(fila.innerHTML,undefined)
  socket.onmessage({data:JSON.stringify({t:'cae',de:'10'})})
  assert.equal(red.tocar(0,1,0,20,1,0),null)

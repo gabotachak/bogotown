@@ -88,8 +88,10 @@ body:has(#help:not([hidden])) #hud{visibility:hidden}
 #enLinea .historial:empty{display:none}
 #enLinea .historial b{margin-right:.4em;font-weight:900}
 #enLinea .frases{display:flex;flex-wrap:wrap;gap:calc(var(--letrita)*.35);padding:calc(var(--letrita)*.5) var(--borde);border-top:3px solid #34343a}
-#panel #enLinea .frases .renglon{width:auto;height:auto;min-height:max(36px,calc(var(--alto)*.62));padding:0 .7em;border:2px solid #6b6b75;border-radius:.3em;font-size:calc(var(--letrita)*1.1);text-transform:none;color:var(--blanco)}
+#panel #enLinea .frases .renglon{flex:none;width:auto;height:auto;min-height:max(36px,calc(var(--alto)*.62));padding:0 .7em;border:2px solid #6b6b75;border-radius:.3em;font-size:calc(var(--letrita)*1.1);text-transform:none;color:var(--blanco)}
 #panel #enLinea .frases .elegida{border-color:var(--amarillo);color:var(--negro)}
+#panel #enLinea .nota.aviso{background:var(--blanco);color:var(--negro)}
+#enLinea .nota.aviso{overflow-wrap:anywhere}
 /* El aviso de que se cayó el mando. */
 #panel .nota.alerta{border-top:0;background:#c81e24;font-weight:900;text-transform:uppercase}
 
@@ -187,4 +189,19 @@ body:has(#help:not([hidden])) #hud{visibility:hidden}
 @media (pointer:coarse),(max-width:730px){body.mando #help{padding-bottom:62px}}
 /* Acostado hay ancho para las dos columnas de controles. */
 @media (pointer:coarse) and (orientation:landscape){#controles dl{columns:2}}
+/* En sala, dos tablas como en el mapa: la sala a la izquierda y la charla siempre a la vista; la estrella cede el sitio. */
+@media (min-width:731px) and (pointer:fine),(min-width:731px) and (pointer:none){
+ #help:has(#tablaLinea:not([hidden]) #enLinea.dos) #colgada{width:calc(1270*var(--u))}
+ #help:has(#tablaLinea:not([hidden]) #enLinea.dos) #menuLibres{visibility:hidden}
+ #help:has(#tablaLinea:not([hidden]) #enLinea.dos) #panel{max-height:none;overflow:visible;background:none;border:0;box-shadow:none}
+ #enLinea.dos{--alto:calc(57*var(--u));--rotulo:calc(48*var(--u));--letrita:calc(25*var(--u));display:flex;align-items:flex-start;gap:calc(24*var(--u));--fondo:min(100dvh - 475*var(--u),85dvh - 348*var(--u))}
+ #enLinea.dos>.columna{box-sizing:border-box;max-height:var(--fondo);overflow:auto;overscroll-behavior:contain;background:var(--negro);border:calc(9*var(--u)) solid var(--blanco);border-radius:calc(10*var(--u));box-shadow:0 calc(26*var(--u)) calc(50*var(--u)) #0000008c;scrollbar-color:#6b6b75 var(--negro);scrollbar-width:thin}
+ #enLinea.dos>.sala-col{flex:0 0 calc(620*var(--u))}
+ #enLinea.dos>.charla{flex:1;min-width:0;height:var(--fondo);display:flex;flex-direction:column}
+ #enLinea.dos>.charla[hidden]{display:none}
+ #enLinea.dos .charla form .campo{border-top:0}
+ #enLinea.dos .historial{display:block;flex:1;min-height:calc(var(--letrita)*4);max-height:none;border-top:0;border-bottom:3px solid #34343a}
+ #enLinea.dos .cabeza b{display:inline;margin-right:.5em}
+ #enLinea.dos .yo{padding-block:calc(var(--letrita)*.3)}
+}
 @media (prefers-reduced-motion:reduce){.tabla{animation:none}}

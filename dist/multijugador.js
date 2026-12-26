@@ -41,6 +41,8 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
  document.head.appendChild(estilo)
  const panel=document.createElement('div')
  panel.id='enLinea'
+ const salaCol=document.createElement('div')
+ salaCol.className='columna sala-col'
  const abrir=document.createElement('button')
  abrir.id='abrirSala';abrir.onclick=()=>menu.abrir()
  hud.appendChild(abrir)
@@ -49,66 +51,68 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
   if(e.target.matches?.('input')||!['Escape','KeyP'].includes(e.code))e.stopPropagation()
  })
  panel.addEventListener('pointerdown',e=>e.stopPropagation())
+ panel.appendChild(salaCol)
  donde.appendChild(panel)
 
  // La charla de la sala no se rehace al repintar: así no se pierde lo escrito.
  const charla=document.createElement('div')
+ charla.className='columna charla';charla.hidden=true
  charla.innerHTML=`<ul class="historial" aria-live="polite"></ul><form><label class="renglon campo" data-c="mensaje"><span>${tr('Chat')}</span><input class="mensaje" data-texto maxlength="120" autocomplete="off" placeholder="${tr('Escribe un mensaje')}"></label></form><div class="frases"></div>`
+ panel.appendChild(charla)
  const historial=charla.querySelector('.historial'),mensaje=charla.querySelector('.mensaje'),frases=charla.querySelector('.frases')
  const escribir=e=>{e?.preventDefault();mandar(mensaje.value);mensaje.value=''}
  charla.querySelector('form').onsubmit=escribir
  mensaje.addEventListener('mando-aceptar',()=>escribir())
  // Errores y sala llena se ven en la misma tabla: con la pausa puesta, los avisos del juego quedan detrás.
- let aviso=''
- const avisar=t=>{aviso=t;say(t)}
+ let aviso='',grave=false
+ const avisar=(t,error=false)=>{aviso=t;grave=error;say(t)}
+ const nBajas=n=>tr(n===1?'{n} baja':'{n} bajas',{n})
 
  const claveDe=r=>(r?.dataset?.c||'')+'|'+(r?.dataset?.id||'')
  function pintar(){
   abrir.textContent=yo?tr('Mi sala'):tr('Jugar en línea')
-  const foco=document.activeElement,dentro=!!foco&&!!panel.contains?.(foco),antes=dentro?claveDe(foco.closest('.renglon')):''
-  const error=aviso?`<p class="nota alerta" role="alert">${esc(aviso)}</p>`:''
+  const foco=document.activeElement,dentro=!!foco&&!!salaCol.contains?.(foco),antes=dentro?claveDe(foco.closest('.renglon')):''
+  const nota=aviso?`<p class="nota ${grave?'alerta':'aviso'}" role="${grave?'alert':'status'}">${esc(aviso)}</p>`:''
+  panel.classList.toggle('dos',!!yo);charla.hidden=!yo
   if(!ws){
-   panel.innerHTML=`<p class="nota">${tr('Tú y tus amigos se ven en la ciudad si entran a la misma sala.')}</p>${error}
-    <label class="renglon campo" data-c="nombre"><span>${tr('Tu nombre')}</span><input class="nombre" data-texto maxlength="18" autocomplete="off" value="${esc(nombre)}"></label>
+   salaCol.innerHTML=`<p class="nota">${tr('Tú y tus amigos se ven en la ciudad si entran a la misma sala.')}</p>${nota}
+    <label class="renglon campo${nombre?'':' inicial'}" data-c="nombre"><span>${tr('Tu nombre')}</span><input class="nombre" data-texto maxlength="18" autocomplete="off" value="${esc(nombre)}"></label>
     <label class="renglon campo" data-c="sala"><span>${tr('Sala')}</span><input class="sala" data-texto maxlength="32" autocomplete="off" value="${esc(sala)}"></label>
-    <button class="renglon grande larga entrar inicial" data-c="entrar">${tr('Entrar')}</button>
+    <button class="renglon grande larga entrar${nombre?' inicial':''}" data-c="entrar">${tr('Entrar')}</button>
     <p class="nota">${tr('Al entrar compartes tu nombre y posición en el juego con los demás de la sala.')}</p>`
    const entrar=()=>{
-    nombre=panel.querySelector('.nombre').value.trim().slice(0,18)||tr('Jugador')
-    sala=(panel.querySelector('.sala').value.trim().toLowerCase().replace(/[^\w-]/g,'')||'parche').slice(0,32)
+    nombre=salaCol.querySelector('.nombre').value.trim().slice(0,18)||tr('Jugador')
+    sala=(salaCol.querySelector('.sala').value.trim().toLowerCase().replace(/[^\w-]/g,'')||'parche').slice(0,32)
     try{localStorage.setItem('bogotown.nombre',nombre);localStorage.setItem('bogotown.sala',sala)}catch{}
     aviso='';buscarAmigo=true;conectar(true)
    }
-   panel.querySelector('.entrar').onclick=entrar
-   for(const k of ['.nombre','.sala'])panel.querySelector(k).onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();entrar()}}
+   salaCol.querySelector('.entrar').onclick=entrar
+   for(const k of ['.nombre','.sala'])salaCol.querySelector(k).onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();entrar()}}
   }else{
-   const lista=[...otros.values()].map(o=>`<button class="renglon ir" data-c="ir" data-id="${esc(o.id)}"><span style="color:${o.color}">${esc(o.nombre||'…')}</span><span class="valor"><small>${tr('{n} bajas',{n:o.bajas||0})}</small>${tr('Ir')}</span></button>`).join('')
-   panel.innerHTML=`<p class="nota"><b>${tr('Sala {sala}',{sala:esc(sala)})}</b>${yo?tr('en línea'):tr('conectando…')}</p>${error}
+   const lista=[...otros.values()].map(o=>`<button class="renglon ir" data-c="ir" data-id="${esc(o.id)}"><span style="color:${o.color}">${esc(o.nombre||'…')}</span><span class="valor"><small>${nBajas(o.bajas||0)}</small>${tr('Ir')}</span></button>`).join('')
+   salaCol.innerHTML=`<p class="nota cabeza"><b>${tr('Sala {sala}',{sala:esc(sala)})}</b>${yo?tr('en línea'):tr('conectando…')}</p>${nota}
     <button class="renglon azul invitar inicial" data-c="invitar">${tr('Copiar invitación')}</button>
-    <p class="yo"><span>${tr('{nombre} (tú)',{nombre:esc(nombre)})}</span><small>${tr('{n} bajas',{n:bajas})}</small></p>${lista}
+    <p class="yo"><span>${tr('{nombre} (tú)',{nombre:esc(nombre)})}</span><small>${nBajas(bajas)}</small></p>${lista}
     <button class="renglon verde partida" data-c="partida">${partida?tr('Partida en juego'):tr('Empezar partida')}<small>${tr('10 bajas · 5 min')}</small></button>
-    <div class="hueco"></div>
     <button class="renglon rosa salir" data-c="salir">${tr('Salir de la sala')}</button>`
-   panel.querySelector('.hueco').appendChild(charla)
-   charla.hidden=!yo
-   panel.querySelector('.invitar').onclick=()=>{
+   salaCol.querySelector('.invitar').onclick=()=>{
     const url=new URL(location.href);url.pathname=sinIdioma(url.pathname);url.search='?sala='+encodeURIComponent(sala)
     const copiada=()=>{avisar(tr('Invitación copiada: {url}',{url:url.href}));pintar()}
     navigator.clipboard?.writeText(url.href).then(copiada,()=>{avisar(url.href);pintar()})
    }
-   panel.querySelector('.salir').onclick=()=>desconectar(false)
-   for(const b of panel.querySelectorAll('.ir'))b.onclick=()=>{
+   salaCol.querySelector('.salir').onclick=()=>desconectar(false)
+   for(const b of salaCol.querySelectorAll('.ir'))b.onclick=()=>{
     const o=otros.get(b.dataset.id)
     if(!o?.listo){avisar(tr('Todavía no se sabe dónde está'));pintar();return}
     irCon(o)
    }
-   const boton=panel.querySelector('.partida')
+   const boton=salaCol.querySelector('.partida')
    boton.disabled=!!partida
    boton.onclick=()=>{if(partida||!yo)return;enviar({t:'partida',dura:300,meta:10});empezarPartida(300,10,'')}
   }
   // Repintar no le quita el sitio a quien está en la tabla.
   if(dentro){
-   const r=[...panel.querySelectorAll('.renglon')].find(r=>claveDe(r)===antes&&!r.disabled)||panel.querySelector('.inicial')
+   const r=[...salaCol.querySelectorAll('.renglon')].find(r=>claveDe(r)===antes&&!r.disabled)||salaCol.querySelector('.inicial')
    ;(r?.querySelector('input')||r)?.focus({preventScroll:true})
   }
  }
@@ -152,7 +156,7 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
   if(marcador.innerHTML!==html)marcador.innerHTML=html
   if(partida.resta<=0||lider.bajas>=partida.meta){
    const empate=t.length>1&&t[1].bajas===lider.bajas
-   final.innerHTML=`${empate?tr('Empate'):tr('Ganó {nombre}',{nombre:esc(lider.nombre.replace(' (tú)',''))})}<ol>${t.map(j=>`<li>${esc(visible(j))} · ${tr('{n} bajas',{n:j.bajas})}</li>`).join('')}</ol><button>${tr('Seguir jugando')} ${glifo('A')}</button>`
+   final.innerHTML=`${empate?tr('Empate'):tr('Ganó {nombre}',{nombre:esc(lider.nombre.replace(' (tú)',''))})}<ol>${t.map(j=>`<li>${esc(visible(j))} · ${nBajas(j.bajas)}</li>`).join('')}</ol><button>${tr('Seguir jugando')} ${glifo('A')}</button>`
    final.querySelector('button').onclick=()=>{final.hidden=true}
    final.hidden=false
    partida=null;marcador.hidden=true
@@ -237,7 +241,7 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
   desconectar(true)
   if(nueva){pedida=sala;intento=1;entro=false}
   let w,abrio=false
-  try{w=new WebSocket(SERVIDOR+'/sala/'+encodeURIComponent(sala))}catch{avisar(tr('No se pudo conectar a la sala'));pintar();return}
+  try{w=new WebSocket(SERVIDOR+'/sala/'+encodeURIComponent(sala))}catch{avisar(tr('No se pudo conectar a la sala'),true);pintar();return}
   ws=w;yo=null;pintar()
   w.onmessage=e=>{if(ws!==w||typeof e.data!=='string'||e.data.length>8192)return;let m;try{m=JSON.parse(e.data)}catch{return};recibir(m)}
   w.onopen=()=>{abrio=true}
@@ -245,7 +249,7 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
    if(ws!==w)return
    const otra=!abrio&&!entro&&globalThis.navigator?.onLine!==false
    if(otra){intento=intento%5+1;sala=intento>1?pedida.slice(0,30)+'-'+intento:pedida}
-   aviso=abrio||entro?tr('Se cayó la conexión. Reintentando…'):tr('No se pudo conectar a la sala')
+   aviso=abrio||entro?tr('Se cayó la conexión. Reintentando…'):tr('No se pudo conectar a la sala');grave=true
    limpiarSala();yo=null;pintar()
    // Reintenta en silencio si se cayó la conexión
    reintento=setTimeout(()=>{if(ws===w)conectar()},otra&&intento>1?250:2500)
@@ -299,7 +303,7 @@ export function multijugador({T,scene,p,altura,piso,say,hud,salud,sonar,liberar,
    yo=m.id;aviso='';enviar({t:'entrar',nombre});enviarPosicion()
    for(const j of m.jugadores){antes.add(j.id);const o=otro(j.id);o.nombre=j.nombre.slice(0,18);etiquetar(o)}
    const desviada=!entro&&sala!==pedida;entro=true
-   if(desviada)aviso=tr('No se pudo entrar a {llena}. Quedaste en la sala {sala}.',{llena:pedida,sala})
+   if(desviada)grave=false,aviso=tr('No se pudo entrar a {llena}. Quedaste en la sala {sala}.',{llena:pedida,sala})
    say(desviada?aviso:m.jugadores.length?tr('Entraste a la sala {sala} · {nombres}',{sala,nombres:m.jugadores.map(j=>j.nombre).join(', ')}):
     tr('Entraste a la sala {sala} · invita a tus amigos',{sala}))
    pintar();return

@@ -22,6 +22,7 @@ export default {
  "Escribe un mensaje":"Type a message",
  "Se cayó la conexión. Reintentando…":"Connection lost. Retrying…",
  "Empezar partida":"Start match",
+ "{n} baja":"{n} kill",
  "10 bajas · 5 min":"10 kills · 5 min",
  "Salir de la sala":"Leave the room",
  "Aceptar":"Accept",
