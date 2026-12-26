@@ -15,7 +15,19 @@ const preparar=Function('document','Path2D','interiorMapa','lejana','bloquesPint
  {createElement:()=>({getContext:()=>ctx})},Lineas,interiorMapa,()=>0,bloquesPintados,{colectora:'#cfc7f2',calle:'#fffdf4'})
 const [base,norte,ciudad]=await Promise.all(['atlas','atlasNorte','urbana/atlas'].map(async n=>JSON.parse(gunzipSync(await leer('ciudad/'+n+'.bin')))))
 for(const parte of [norte,ciudad])for(let k=0;k<2;k++)for(const v of parte[k])base[k].push(v)
+// Las vías que cruzan el contorno del atlas de Chicó siguen sin hueco (se veía una franja en el mapa).
+const cortadas=[]
+for(const [,,path] of base[0])for(const [i,j] of [[0,1],[path.length-1,path.length-2]]){
+ const q=path[i],a=path[j]
+ if(a&&Math.abs(q[1])!==0&&(q[1]===2785||q[1]===-3015)&&Math.abs(q[0])<2900&&Math.abs(q[1]-a[1])>Math.abs(q[0]-a[0])){
+  const k=22/Math.abs(q[1]-a[1]);cortadas.push([q[0]+(q[0]-a[0])*k,q[1]+(q[1]-a[1])*k])
+ }
+}
+assert.ok(cortadas.length>50,'vías en el corte: '+cortadas.length)
 const atlas=await preparar(base,ciudad[2])
+const huecos=cortadas.filter(([x,z])=>{const d=atlas.proyectar(x,z);return !d||Math.hypot(x-d[2],z-d[3])>1})
+assert.ok(huecos.length<cortadas.length*.03,'vías partidas en el corte: '+huecos.length+' de '+cortadas.length)
+assert.ok(base[1].every(([,r])=>r.every(([x,z])=>z!==2785||Math.abs(x)>2900)),'zonas sin estirar')
 for(const [tag,,,x,z,a,,tablero] of paradasUrbanas){
  if(tag==='monserrate'){
   const dx=2961.58-x,dz=7702.16-z

@@ -49,7 +49,23 @@ const crear=(tag,txt,cls)=>{
  if(cls)el.className=cls
  return el
 }
+// El atlas de Chicó viene recortado 44 m antes de donde empieza el de la ciudad, y en el plano quedaba una franja
+// sin calles ni parques en todo el contorno: lo que llega al corte se estira hasta el otro lado.
+function coser(vias,zonas){
+ const sale=([x,z])=>[Math.abs(x)===2900&&z>=-3015&&z<=2785?Math.sign(x):0,Math.abs(x)<=2900?z===2785?1:z===-3015?-1:0:0]
+ for(const [,anillo] of zonas)for(const q of anillo){const [u,v]=sale(q);q[0]+=u*44;q[1]+=v*44}
+ for(const [,,path] of vias)for(const final of [false,true]){
+  if(path.length<2)continue
+  const q=path.at(final?-1:0),a=path.at(final?-2:1),[u,v]=sale(q),dx=q[0]-a[0],dz=q[1]-a[1]
+  const paso=u?44/(u*dx):v?44/(v*dz):0
+  // Una vía casi paralela al corte no se alarga más de 120 m.
+  if(!(paso>0))continue
+  const k=Math.min(paso,120/Math.hypot(dx,dz))
+  path[final?'push':'unshift']([q[0]+dx*k,q[1]+dz*k])
+ }
+}
 async function prepararAtlas([vias,zonas,lugares],barrios){
+ coser(vias,zonas)
  const unilago=lugares.find(p=>p[0]==='Unilago')
  if(unilago)unilago.splice(1,5,'Avenida Carrera 15',96.39,1536.3,-1.57,.09)
  lugares.push(['Centro Comercial Andino','Calle 82',405.4,1103.65,1.322,.23],['Sigma','Carrera 19',-272,-552,.302,.55],['Cerros Orientales','Calle 100',420,-989,1.57,.094],['Torre 90','Calle 90',-112,289,1.236,.38],['Teleport','Usaquén',922,-2462,.961,.56],['Subida de la 72','Los Rosales',1582,2400.7,1.765,.10])
