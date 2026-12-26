@@ -36,10 +36,13 @@ const clave=(x,z)=>Math.floor(x/130)+','+Math.floor(z/130)
 const punto=(el,x,y)=>{el.style.left=x+'px';el.style.top=y+'px'}
 // Zonas del atlas con los tonos del minimapa: 3 es agua; 1, 2 y 4, verdes; el resto, manzana.
 const tonoZona=t=>t===3?TONOS.agua:t===1||t===2||t===4?TONOS.parque:TONOS.manzana
+// El dibujo ya hecho (fondo) mide 2304 px para los 43,2 km: hasta aquí en píxeles de pantalla por metro; más cerca, trazos.
+const RASTER=.06,LADO=1024
+const mezcla=(a,b,t)=>'rgb('+[1,3,5].map(i=>Math.round(parseInt(a.slice(i,i+2),16)*(1-t)+parseInt(b.slice(i,i+2),16)*t))+')'
 // Ancho de plano para el que están pensados los saltos de zoom: en uno más ancho se ve más ciudad, no más grande.
 const BASE=640
 // El encuadre de «toda la ciudad», más ceñido que los datos: de Guaymaral a Usme.
-const CIUDAD={x:-3500,z:3000,alto:33000}
+const CIUDAD={x:-3500,z:2500,alto:37000}
 const crear=(tag,txt,cls)=>{
  const el=document.createElement(tag)
  if(txt!=null)el.textContent=txt
@@ -145,53 +148,66 @@ async function prepararAtlas([vias,zonas,lugares],barrios){
   return resultado
  }
  const calles=[...nombres.values()].sort((a,b)=>b.mejor.tipo-a.mejor.tipo||b.mejor.long-a.mejor.long)
- // Sólo indexar las superficies una vez. A escala de barrio la textura
- // general tiene menos de un píxel por manzana.
- const areas=new Map(),huellas=new WeakMap()
- for(const zona of zonas){
-  let x0=Infinity,x1=-Infinity,z0=Infinity,z1=-Infinity
-  for(const [x,z] of zona[1]){
-   x0=Math.min(x0,x);x1=Math.max(x1,x);z0=Math.min(z0,z);z1=Math.max(z1,z)
+ // Los trazos de cada sector se arman una sola vez; redibujar es pintar los que se ven.
+ const trozos=new Map(),huellas=new WeakMap()
+ const trozo=(x,z)=>{
+  const k=Math.floor(x/LADO)*1024+Math.floor(z/LADO)
+  let t=trozos.get(k)
+  if(!t)trozos.set(k,t={vias:Array.from({length:4},()=>new Path2D()),suelo:new Map(),fin:[]})
+  return t
+ }
+ // Lo más grande que un sector se pinta siempre; lo demás asoma a lo sumo medio sector por fuera del suyo.
+ const grandes=new Map(),largas=Array.from({length:4},()=>new Path2D())
+ const mancha=(mapaTonos,tono)=>{let c=mapaTonos.get(tono);if(!c)mapaTonos.set(tono,c=new Path2D());return c}
+ for(const [x,z,c,alto] of bloquesPintados(true))mancha(trozo(x,z).suelo,c===2?TONOS.tierra:TONOS.parque).rect(x-.5,z-.5,17,alto+1)
+ for(const [tipo,anillo] of zonas){
+  let x0=Infinity,x1=-Infinity,z0=Infinity,z1=-Infinity,area=0
+  for(let i=0;i<anillo.length;i++){
+   const [x,z]=anillo[i],[u,v]=anillo[(i+1)%anillo.length]
+   x0=Math.min(x0,x);x1=Math.max(x1,x);z0=Math.min(z0,z);z1=Math.max(z1,z);area+=x*v-u*z
   }
-  for(let i=Math.floor(x0/768);i<=Math.floor(x1/768);i++)
-  for(let j=Math.floor(z0/768);j<=Math.floor(z1/768);j++){
-   const k=i*1024+j
-   if(!areas.has(k))areas.set(k,[])
-   areas.get(k).push(zona)
+  const c=mancha(x1-x0>LADO||z1-z0>LADO?grandes:trozo((x0+x1)/2,(z0+z1)/2).suelo,tonoZona(tipo))
+  // Todos los anillos giran igual: dos que se pisan no se abren un hueco.
+  const ring=area<0?[...anillo].reverse():anillo
+  c.moveTo(...ring[0]);for(let i=1;i<ring.length;i++)c.lineTo(...ring[i]);c.closePath()
+ }
+ for(const [tipo,,path] of vias){
+  if(++pendientes%4096===0)await new Promise(resolve=>setTimeout(resolve,0))
+  const i=limitar(tipo,0,3)
+  let antes=null
+  for(let k=1;k<path.length;k++){
+   const [x,z]=path[k-1],[u,v]=path[k]
+   const t=Math.abs(u-x)>LADO||Math.abs(v-z)>LADO?null:trozo((x+u)/2,(z+v)/2),trazo=t?t.vias[i]:largas[i]
+   if(!t||t!==antes)trazo.moveTo(x,z)
+   trazo.lineTo(u,v);antes=t
   }
  }
- function detalle(g,cx,cz,w,h,s,sectores=[]){
-  const caminos=Array.from({length:4},()=>new Path2D()),vistos=new Set()
-  const X=w/(2*s),Z=h/(2*s)
-  for(let i=Math.floor((cx-X)/130)-1;i<=Math.floor((cx+X)/130)+1;i++){
+ // Pinta lo que se ve con vectores: nítido a cualquier zoom. Los anchos y los tonos pasan sin saltos de los del
+ // fondo (lejos) a los del minimapa (cerca). Devuelve los tramos para rotular, sólo si se piden.
+ function detalle(g,cx,cz,w,h,s,sectores=[],conTramos=true,dpr=1){
+  const vistos=new Set(),X=w/(2*s),Z=h/(2*s)
+  if(conTramos)for(let i=Math.floor((cx-X)/130)-1;i<=Math.floor((cx+X)/130)+1;i++){
    for(let j=Math.floor((cz-Z)/130)-1;j<=Math.floor((cz+Z)/130)+1;j++){
     const grupo=red.get(i+','+j)
-    if(!grupo)continue
-    for(const seg of grupo){
-     if(vistos.has(seg))continue
-     vistos.add(seg)
-     const {x,z,dx,dz,tipo}=seg,c=caminos[limitar(tipo,0,3)]
-     c.moveTo(x,z);c.lineTo(x+dx,z+dz)
-    }
+    if(grupo)for(const seg of grupo)vistos.add(seg)
    }
+  }
+  const aqui=[]
+  const M=LADO/2
+  for(let i=Math.floor((cx-X-M)/LADO);i<=Math.floor((cx+X+M)/LADO);i++)
+  for(let j=Math.floor((cz-Z-M)/LADO);j<=Math.floor((cz+Z+M)/LADO);j++){
+   const t=trozos.get(i*1024+j)
+   if(t)aqui.push(t)
   }
   g.save();g.translate(w/2,h/2);g.scale(s,s);g.translate(-cx,-cz)
   g.fillStyle=TONOS.fondo;g.fillRect(cx-X-1,cz-Z-1,2*X+2,2*Z+2)
   g.drawImage(topo,-mitad,medioZ-mitad,ancho,ancho)
-  const zonasVistas=new Set()
-  for(let i=Math.floor((cx-X)/768);i<=Math.floor((cx+X)/768);i++)
-  for(let j=Math.floor((cz-Z)/768);j<=Math.floor((cz+Z)/768);j++){
-   const grupo=areas.get(i*1024+j)
-   if(grupo)for(const a of grupo)zonasVistas.add(a)
-  }
-  function anillo(r){
-   g.beginPath()
-   for(const [x,z] of r)g.lineTo(x,z)
-   g.closePath();g.fill()
-  }
-  for(const [tipo,r] of zonasVistas){
-   g.fillStyle=tonoZona(tipo)
-   anillo(r)
+  // Por tono y no por sector: el agua queda encima de los parques, y éstos de las manzanas.
+  for(const tono of [TONOS.tierra,TONOS.manzana,TONOS.parque,TONOS.agua]){
+   g.fillStyle=tono
+   const c=grandes.get(tono)
+   if(c)g.fill(c)
+   for(const t of aqui){const c=t.suelo.get(tono);if(c)g.fill(c)}
   }
   // Las huellas ya cargadas del juego no requieren consultar más sectores.
   if(s>.26){
@@ -216,11 +232,21 @@ async function prepararAtlas([vias,zonas,lugares],barrios){
    }
   }
   g.lineCap=g.lineJoin='round'
+  // 0 donde termina el fondo y 1 de cerca.
+  const t=limitar((s-RASTER)/(.2-RASTER),0,1)
+  // En píxeles: el mínimo de cada tipo de vía y su ancho real.
+  const gruesos=[5.6,7.7,10,13.5].map((lejos,i)=>{
+   const minimo=[0,0,.8,1.7][i]*(1-t)+(1+i*.45)*t
+   return Math.max(minimo,(lejos+([4.2,6.5,8.5,11][i]-lejos)*t)*s)
+  })
+  const colores=[0,1,2,3].map(i=>i===3?TONOS.calle:i===2?mezcla(TONOS.colectora,TONOS.calle,t):s>.5?TONOS.calle:TONOS.local)
   for(let borde=1;borde>=0;borde--)for(let i=0;i<4;i++){
-   // De lejos las de barrio van en tono; de cerca, en crema como en el minimapa.
-   g.strokeStyle=borde?TONOS.orilla:i>1||s>.5?TONOS.calle:TONOS.local
-   g.lineWidth=Math.max((1+i*.45)/s,[4.2,6.5,8.5,11][i])+borde*1.85/s
-   g.stroke(caminos[i])
+   // Sin orilla de lejos, y las de barrio se omiten si no llegan a medio píxel.
+   if(borde&&!t||gruesos[i]*dpr<.5)continue
+   g.strokeStyle=borde?TONOS.orilla:colores[i]
+   g.lineWidth=(gruesos[i]+borde*1.85*t)/s
+   g.stroke(largas[i])
+   for(const q of aqui)g.stroke(q.vias[i])
   }
   g.restore()
   return vistos
@@ -398,20 +424,18 @@ export function mapa(p,cambiar,viajar,paradas=[],extras=()=>[],sectores=()=>[]){
   const s=w*zoom/ancho,proyectar=local()?((x,z)=>[(x+124)*w/256,(z+267)*h/308]):((x,z)=>[w/2+(x-cx)*s,h/2+(z-cz)*s])
   let tramos=[]
   if(!local()&&atlas){
-   if(nivel>=14)tramos=atlas.detalle(g,cx,cz,w,h,s,ventana)
+   if(s*dpr>RASTER)tramos=atlas.detalle(g,cx,cz,w,h,s,ventana,nivel>=14,dpr)
    else{
     g.fillStyle=TONOS.fondo;g.fillRect(0,0,w,h)
     g.drawImage(atlas.fondo,w/2-(cx+mitad)*s,h/2-(cz-medioZ+mitad)*s,ancho*s,ancho*s)
     // De lejos las avenidas se pierden en el fondo: se trazan encima, con un grueso de pantalla.
-    if(nivel<9){
-     g.save();g.translate(w/2-cx*s,h/2-cz*s);g.scale(s,s)
-     g.lineCap=g.lineJoin='round'
-     for(const [i,color,grueso] of [[2,TONOS.colectora,.8],[3,TONOS.avenida,1.7]]){g.strokeStyle=color;g.lineWidth=grueso/s;g.stroke(atlas.ejes[i])}
-     g.restore()
-    }
+    g.save();g.translate(w/2-cx*s,h/2-cz*s);g.scale(s,s)
+    g.lineCap=g.lineJoin='round'
+    for(const [i,color,grueso] of [[2,TONOS.colectora,.8],[3,TONOS.avenida,1.7]]){g.strokeStyle=color;g.lineWidth=grueso/s;g.stroke(atlas.ejes[i])}
+    g.restore()
    }
    const m=[10,20,50,100,200,500,1000,2000,5000,10000].find(n=>n*s>=36)||10000
-   escala.style.width=(m*s)+'px';escala.textContent=distancia(m)
+   escala.style.setProperty('--barra',(m*s)+'px');escala.textContent=distancia(m)
   }
   const [px,py]=proyectar(p.x,p.z)
   aqui.hidden=px<0||py<0||px>w||py>h
@@ -480,9 +504,12 @@ export function mapa(p,cambiar,viajar,paradas=[],extras=()=>[],sectores=()=>[]){
    }
   }
   if(local()||!atlas)return
-  if(nivel<45)for(const [nombre,,x,z] of atlas.barrios){
+  // Ningún nombre queda a medias bajo la etiqueta de la vía señalada.
+  if(!tooltip.hidden)ocupados.push([parseFloat(tooltip.style.left),parseFloat(tooltip.style.top)+tooltip.offsetHeight/2,tooltip.offsetWidth/2,tooltip.offsetHeight/2])
+  const puestos=new Set()
+  if(nivel<45&&nivel>=5)for(const [nombre,,x,z] of atlas.barrios){
    const [u,v]=proyectar(x,z)
-   if(u>0&&v>0&&u<w&&v<h&&nivel>=5)rotulo(nombre.toUpperCase(),u,v,'#fffdf4',16)
+   if(u>0&&v>0&&u<w&&v<h&&!puestos.has(nombre)&&rotulo(nombre.toUpperCase(),u,v,'#fffdf4',16))puestos.add(nombre)
   }
   if(nivel>=14)rotular(g,tramos,proyectar,w,h,s,ocupados)
   else for(const {via,mejor} of atlas.calles){
@@ -531,7 +558,7 @@ export function mapa(p,cambiar,viajar,paradas=[],extras=()=>[],sectores=()=>[]){
   const punto=elementos[i]?.pin
   // Un punto recién creado todavía no tiene sitio: lo pone el próximo dibujo.
   if(punto&&!punto.hidden&&punto.style.left)mostrarVia(parseFloat(punto.style.left),parseFloat(punto.style.top),elementos[i].destino)
-  else tooltip.hidden=true
+  else if(!tooltip.hidden){tooltip.hidden=true;refrescar()}
  }
  function filtrar(){
   const q=nombreVia(normalizar(busqueda.value))
@@ -638,9 +665,11 @@ export function mapa(p,cambiar,viajar,paradas=[],extras=()=>[],sectores=()=>[]){
   return atlas.proyectar(cx+(x-foto.clientWidth/2)*factor,cz+(y-foto.clientHeight/2)*factor)
  }
  function mostrarVia(x,y,destino){
-  tooltip.textContent=destino?nombreDe(destino):tr('Elige una vía más cercana')
-  tooltip.hidden=false
-  punto(tooltip,limitar(x,100,foto.clientWidth-100),y>70?y-62:y+30)
+  const nombre=destino?nombreDe(destino):tr('Elige una vía más cercana')
+  const u=limitar(x,100,foto.clientWidth-100),v=y>70?y-62:y+30
+  if(!tooltip.hidden&&tooltip.textContent===nombre&&parseFloat(tooltip.style.left)===u&&parseFloat(tooltip.style.top)===v)return
+  tooltip.textContent=nombre;tooltip.hidden=false
+  punto(tooltip,u,v);refrescar()
  }
  const dedos=new Map()
  let pinza=null
@@ -688,7 +717,8 @@ export function mapa(p,cambiar,viajar,paradas=[],extras=()=>[],sectores=()=>[]){
  canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=soltar
  canvas.onpointerleave=()=>{tooltip.hidden=true}
  canvas.ondblclick=e=>{seleccionarPunto(null);aplicarZoom(zoom*2,...relativo(e))}
- canvas.addEventListener('wheel',e=>{
+ // En el plano entero: sobre un punto de parada la rueda también acerca.
+ foto.addEventListener('wheel',e=>{
   if(local()||!atlas)return
   e.preventDefault()
   const delta=e.deltaY*(e.deltaMode?16:1)*(e.ctrlKey?5:1)
