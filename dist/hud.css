@@ -185,10 +185,22 @@ body:has(>#rueda:not([hidden])) #hud #hint{visibility:hidden}
 }
 @media (pointer:coarse) and (max-height:480px) and (min-width:761px){#hud:has(#avisoRadio.visible) #toast{top:calc(var(--top) + 96px)}}
 /* Más angosto, la pastilla baja al sitio de la barra de ayuda, que espera mientras tanto. */
-@media (pointer:coarse) and (max-height:480px) and (max-width:760px){body.mando #hud:has(#avisoRadio.visible) #hint{visibility:hidden}}
+@media (pointer:coarse) and (max-height:480px) and (max-width:760px){body.mando #hud:has(#avisoRadio.visible:not(.selector)) #hint{visibility:hidden}}
 @media (max-width:610px) and (min-height:481px){#hud #toast{top:auto;bottom:calc(60% + 8px)}}
 /* Con mando en un celular angosto el plano de abajo y los pedales no están: la barra de ayuda no tapa la radio ni las
    armas. Acostado se arrima a la izquierda de ellas; de pie va al borde, por debajo. */
 @media (pointer:coarse) and (max-height:480px) and (max-width:760px){body.mando #hud #hint{left:var(--mx);transform:none;max-width:calc(100vw - 2*var(--mx) - 195px)}}
 @media (max-width:610px) and (min-height:481px){body.mando #hud #hint{bottom:var(--bot);width:max-content;max-width:calc(100vw - 2*var(--mx))}}
+/* El selector táctil de la radio, vestido como el tablero. Acostado va entre la barra de arriba y la tarjeta: menos
+   aire y letra más chica para que no pase de 52 px, y el aviso baja debajo. */
+#hud #avisoRadio.selector button{background:var(--negro);border:2px solid var(--blanco);color:var(--blanco)}
+#hud #avisoRadio.selector button:active{background:var(--amarillo);border-color:var(--negro);color:var(--negro)}
+@media (pointer:coarse) and (max-height:480px){
+ #hud #avisoRadio.selector{border-width:2px;padding:2px}
+ #hud #avisoRadio.selector :is(b,strong,small){line-height:1.1}
+ #hud #avisoRadio.selector strong{font-size:15px}
+ #hud #avisoRadio.selector small{font-size:12px}
+ #hud #avisoRadio.selector.conCancion b{font-size:11px}
+ #hud:has(#avisoRadio.selector.visible) #toast{top:calc(var(--top) + 98px)}
+}
 @media(prefers-reduced-motion:reduce){#aro.baja .corazon{animation:none!important}}
