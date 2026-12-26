@@ -176,4 +176,6 @@ body:has(>#rueda:not([hidden])) #hud #hint{visibility:hidden}
 }
 /* En pantalla táctil o angosta la barra del mando va sobre el aviso de acción: arriba tapaba la calle. */
 @media (pointer:coarse),(max-width:730px){body.mando #hud #hint{position:fixed;left:50%;top:auto;right:auto;bottom:calc(var(--bot) + 72px);transform:translateX(-50%);max-width:50vw}}
+/* La charla ocupa todo el ancho de arriba: el botón de la sala no se le monta encima. */
+@media (pointer:coarse),(max-width:730px){body:has(#charla:not([hidden])) #hud #abrirSala{visibility:hidden}}
 @media(prefers-reduced-motion:reduce){#aro.baja .corazon{animation:none!important}}

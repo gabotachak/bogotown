@@ -388,4 +388,8 @@ const [A,B,X,Y,LB,RB,LT,RT,VISTA,MENU,L3,R3,ARRIBA,ABAJO,IZQ,DER]=[0,1,2,3,4,5,6
  const cuerpo=pagina.slice(pagina.indexOf('<body')).replace(/<section class="solo-teclas">[\s\S]*?<\/section>|<div class="pistas solo-teclas">.*/g,'')
  for(const k of cuerpo.match(/<kbd[^>]*>/g))assert.ok(/data-b=|solo-teclas|<kbd>Esc/.test(k),'tecla sin versión de mando: '+k)
 }
+// La cruceta no lleva letra: se anuncia con su nombre, en el juego y en la lista de controles.
+assert.match(glifo('←'),/role="img" aria-label="Cruceta izquierda"/);assert.match(glifo('↔'),/aria-label="Cruceta izquierda y derecha"/)
+assert.doesNotMatch(glifo('A'),/aria-label/)
+for(const k of readFileSync(new URL('../dist/index.html',import.meta.url),'utf8').match(/<kbd data-b="[↑↓←→]"[^>]*>/g))assert.match(k,/aria-label="Cruceta /,k)
 console.log('mando: juego, alternancia, menús, teclado en pantalla, créditos, cursor del mapa y textos')
