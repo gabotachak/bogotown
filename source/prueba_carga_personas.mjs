@@ -30,7 +30,7 @@ try{
  }
  const codigoVida=await readFile(new URL('vida.js',fuente),'utf8')
  const actual=codigoVida.includes('modeloPersona')
- const personas=['personajes','protagonista',...(actual?['modelosPersonas']:[])]
+ const personas=['personajes','protagonista',...(actual?['modelosPersonas','telefono','soltar','jinete','cicloviaPoses']:[])]
  await Promise.all([
   writeFile(join(tmp,'package.json'),'{"type":"module"}'),
   writeFile(join(tmp,'vida.js'),codigoVida+'\nexport {cargar,plantillas,unir}'+(referencia?'':';export {pasoOcupado}')),
@@ -46,7 +46,7 @@ try{
  globalThis.fetch=async url=>{
   if(typeof url==='string'&&url.startsWith('calle/'))url=new URL(url,dist)
   if(url.protocol!=='file:')return fetchReal(url)
-  const nombre=url.pathname.split('/').pop(),datos=await readFile(new URL('calle/'+nombre,dist))
+  const ruta=url.pathname.split('/calle/').pop(),nombre=ruta.split('/').pop(),datos=await readFile(new URL('calle/'+ruta,dist))
   archivos.add(nombre);lecturas++;comprimidos+=datos.byteLength
   return new Response(datos)
  }

@@ -1,3 +1,4 @@
+import {cierre,tocaSolido} from './calzadaCerrada.js'
 import {obstaculosAutoNorte} from './autoNorte.js'
 import {obstaculosAutoSur} from './autoSur.js'
 import {obstaculosLiceo} from './patioLiceo.js'
@@ -43,28 +44,35 @@ function insertar(c,obj,x0,z0,x1,z1){
   const k=i*8192+j
   if(!solidos.has(k))solidos.set(k,new Set())
   solidos.get(k).add(obj)
-  if(c)c.refs.push([k,obj])
+  if(c){c.claves.push(k);c.objetos.push(obj)}
  }
 }
 function poligono(c,ring,agua,nivel=0,bajo=false,cupo=null){
  if(ring.length<3)return
  let x0=Infinity,z0=Infinity,x1=-Infinity,z1=-Infinity
- const lados=[]
- for(let i=0,j=ring.length-1;i<ring.length;j=i++){
-  const [x,z]=ring[i]
-  x0=min(x0,x);z0=min(z0,z);x1=max(x1,x);z1=max(z1,z)
-  lados.push(segmento(x,z,...ring[j]))
- }
- insertar(c,{lados,agua,nivel,bajo,cupo,x0,z0,x1,z1},x0,z0,x1,z1)
+ for(const [x,z] of ring){x0=min(x0,x);z0=min(z0,z);x1=max(x1,x);z1=max(z1,z)}
+ // Todas las esquinas del sector van en un solo arreglo de números: como un objeto por lado, sólo los de una vista eran 98.000. Primero
+ // la caja y luego cada esquina; un lado va de una esquina a la anterior.
+ const {puntos}=c,desde=puntos.length
+ puntos.push(x0,z0,x1,z1)
+ for(const [x,z] of ring)puntos.push(x,z)
+ const obj={lados:null,desde,hasta:puntos.length,agua,nivel,bajo,cupo}
+ c.poligonos.push(obj)
+ insertar(c,obj,x0,z0,x1,z1)
 }
+const lejosDeCaja=({lados:p,desde:k},x,z,r)=>x<p[k]-r||x>p[k+2]+r||z<p[k+1]-r||z>p[k+3]+r
 function toca(o,x,z,r){
  if(o.radio)return (x-o.x)**2+(z-o.z)**2<(o.radio+r)**2
  if(!o.lados)return distancia2(x,z,o)<r*r
- if(x<o.x0-r||x>o.x1+r||z<o.z0-r||z>o.z1+r)return false
+ if(lejosDeCaja(o,x,z,r))return false
+ const p=o.lados,hasta=o.hasta
  let dentro=false
- for(const s of o.lados){
-  if(distancia2(x,z,s)<r*r)return true
-  if((s.z>z)!==(s.z+s.dz>z)&&x<s.x+s.dx*(z-s.z)/s.dz)dentro=!dentro
+ for(let k=o.desde+4,j=hasta-2;k<hasta;j=k,k+=2){
+  // Las mismas cuentas de segmento() y distancia2(), con las esquinas a la mano.
+  const sx=p[k],sz=p[k+1],dx=p[j]-sx,dz=p[j+1]-sz,l2=dx*dx+dz*dz
+  const a=x-sx,b=z-sz,t=l2?max(0,min(1,(a*dx+b*dz)/l2)):0
+  if((a-t*dx)**2+(b-t*dz)**2<r*r)return true
+  if((sz>z)!==(sz+dz>z)&&x<sx+dx*(z-sz)/dz)dentro=!dentro
  }
  return dentro
 }
@@ -78,7 +86,7 @@ export function registrar(id,[vias,predios,zonas,arboles]){
  }
  retirar(id)
  bicis.registrar(id,zonas)
- const c={ejes:[],bloquesViales:[],calzadas:new Map(),refs:[]}
+ const c={ejes:[],bloquesViales:[],calzadas:new Map(),claves:[],objetos:[],puntos:[],poligonos:[]}
  celdas.set(codigo(id),c)
  // El catastro corta la vía en el lindero del aeropuerto. El pavimento
  // interior ya lo dibuja elDoradoAire. Registrar sólo su eje de colisión
@@ -154,15 +162,18 @@ export function registrar(id,[vias,predios,zonas,arboles]){
   const radio=max(.085,min(.26,h*.018))
   insertar(c,{x,z,radio},x-radio,z-radio,x+radio,z+radio)
  }
+ const lados=Float64Array.from(c.puntos)
+ for(const o of c.poligonos)o.lados=lados
+ c.puntos=c.poligonos=null
 }
 export function retirar(id){
  ultimoSolido=undefined
  bicis.retirar(id)
  const key=codigo(id),c=celdas.get(key)
  if(!c)return
- for(const [k,obj] of c.refs){
-  const bucket=solidos.get(k)
-  bucket.delete(obj)
+ for(let i=0;i<c.claves.length;i++){
+  const k=c.claves[i],bucket=solidos.get(k)
+  bucket.delete(c.objetos[i])
   if(!bucket.size)solidos.delete(k)
  }
  celdas.delete(key)
@@ -283,7 +294,7 @@ function bloqueoFijo(x,z,r,nivel,soloFijos,vehiculo=false,salvar=false){
   if(!bucket)continue
   for(const o of bucket){
    // La caja primero: descarta casi todo lo de la vecindad sin mirar nada más.
-   if(o.lados&&(x<o.x0-r||x>o.x1+r||z<o.z0-r||z>o.z1+r))continue
+   if(o.lados&&lejosDeCaja(o,x,z,r))continue
    if(!suelo&&!(o.nivel>0)||suelo&&o.nivel>0)continue
    // El carro quieto de un parqueadero no estorba si ya lo relevó uno de verdad.
    if(o.cupo?.fuera)continue
@@ -309,6 +320,9 @@ function tocaAjeno(x,z,r,nivel){
  for(const q of ajenos)if(abs(nivel-q.nivel)<=2.4&&tocaAuto(q,x,z,r))return true
  return false
 }
+// Los demás jugadores de la sala y sus vehículos (multijugador.js los renueva en cada cuadro). Chocan igual.
+export const enSala=[]
+const tocaSala=(x,z,r,nivel)=>enSala.some(q=>abs(nivel-q.nivel)<=1.2&&tocaAuto(q,x,z,r))
 const vehiculos=[cars,traffic],ejesAuto=[-1,0,1],ejesLargos=[-1,-.5,0,.5,1]
 function alcanceAuto(q,r){
  return Math.max(4.2,(q.contorno?.largo??0)+abs(q.contorno?.centro??0)+.5)+1.42*r
@@ -361,11 +375,25 @@ export function tocaAuto(q,x,z,r){
 export function bloqueo(x,z,r,except=null,checkCars=true,nivel=except?.nivel||0,soloFijos=false,cache=null,salvar=false){
  const hit=bloqueoFijo(x,z,r,nivel,soloFijos,false,salvar)
  if(hit)return hit
- if(checkCars&&(colisionBus?.(x,z,r,nivel,except)||patrullas.length&&tocaPatrulla(x,z,r,nivel,except)||ajenos.length&&tocaAjeno(x,z,r,nivel)))return 1
+ if(cierre.solidos&&nivel<1&&tocaSolido(x,z,r))return 1
+ if(checkCars&&(colisionBus?.(x,z,r,nivel,except)||patrullas.length&&tocaPatrulla(x,z,r,nivel,except)||ajenos.length&&tocaAjeno(x,z,r,nivel)||enSala.length&&tocaSala(x,z,r,nivel)))return 1
  if(checkCars&&!soloFijos)for(const list of candidatos(cache,x,z,r))for(const q of list){
   if(q!==except&&abs((q.nivel||0)-nivel)<=2.4&&tocaAuto(q,x,z,r))return 1
  }
  return 0
+}
+// Buses, camiones y furgones: lo que sí tapa una cámara. Por encima de un carro bajo se ve.
+export function tocaAlto(x,z,r,except=null,nivel=0){
+ if(colisionBus?.(x,z,r,nivel,except))return true
+ for(const list of candidatos(null,x,z,r))for(const q of list)
+  if(q!==except&&(q.bus||q.tm||q.real==='ambulancia'||q.contorno?.largo>2.65)&&abs((q.nivel||0)-nivel)<=2.4&&tocaAuto(q,x,z,r))return true
+ return false
+}
+// Cualquier vehículo, alto o bajo.
+export function tocaVehiculo(x,z,r,except=null,nivel=0){
+ if(patrullas.length&&tocaPatrulla(x,z,r,nivel,except)||ajenos.length&&tocaAjeno(x,z,r,nivel)||enSala.length&&tocaSala(x,z,r,nivel))return true
+ for(const list of candidatos(null,x,z,r))for(const q of list)if(q!==except&&abs((q.nivel||0)-nivel)<=2.4&&tocaAuto(q,x,z,r))return true
+ return false
 }
 export function cabeAuto(x,z,a,c,nivel=c?.nivel||0,listas=vehiculos,cerca=null){
  const u=sin(a),v=cos(a)
@@ -375,7 +403,10 @@ export function cabeAuto(x,z,a,c,nivel=c?.nivel||0,listas=vehiculos,cerca=null){
   const xx=x+t*u,zz=z-t*v
   const hit=bloqueoFijo(xx,zz,radio,nivel,false,true)
   if(hit)return hit
-  if(colisionBus?.(xx,zz,radio,nivel)||patrullas.length&&tocaPatrulla(xx,zz,radio,nivel,c)||ajenos.length&&tocaAjeno(xx,zz,radio,nivel))return 1
+  if(cierre.solidos&&nivel<1&&tocaSolido(xx,zz,radio))return 1
+  // A la ciclovía no entra ningún motor. El que ya estaba adentro cuando abrió puede salir.
+  if(cierre.dentro&&c&&c.tipo!=='bike'&&nivel<1&&cierre.dentro(xx,zz)&&!cierre.dentro(c.x,c.z))return 1
+  if(colisionBus?.(xx,zz,radio,nivel)||patrullas.length&&tocaPatrulla(xx,zz,radio,nivel,c)||ajenos.length&&tocaAjeno(xx,zz,radio,nivel)||enSala.length&&tocaSala(xx,zz,radio,nivel))return 1
   if(cerca){
    for(const q of cerca)if(tocaAuto(q,xx,zz,radio))return 1
   }else{

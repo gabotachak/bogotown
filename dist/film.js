@@ -10,6 +10,7 @@ import {fotometro,respuestaCamara} from './respuestaCamara.js'
 import {aireGLSL,uniformesAire,airePorPost} from './atmosfera.js'
 import {propio,propioGLSL} from './propio.js'
 import {reduccion} from './escala.js'
+import {ligero} from './nivelGrafico.js'
 import {secuenciaTemporal,ocho,dieciocho} from './temporal.js'
 import {reconstruirGLSL} from './reconstruir.js'
 import {posproceso,composicionGLSL} from './posproceso.js'
@@ -122,6 +123,35 @@ vec4 previo(vec2 uv){
  return c;
 }`
 
+// Chrome no deja pasar las órdenes del cuadro siguiente hasta que la GPU acaba éste, y la GPU no empieza la vista
+// hasta recibirla entera: trabajaban por turnos, unos 12 ms el que entrega y 10 la GPU. Entregarla por tramos los
+// pone a trabajar a la vez. El corte cae entre dos mallas y la pasada sigue sobre el mismo color y la misma
+// profundidad, que se guardan y se cargan completos: la imagen no cambia.
+export function porTramos(renderer,camera,tramos=4){
+ const gl=renderer.getContext(),directo=renderer.renderBufferDirect
+ if(typeof gl?.flush!=='function'||!directo)return null
+ let abierta=false,van=0,antes=0,paso=0,corte=0
+ renderer.renderBufferDirect=function(cam,sala,geometria,material,malla,grupo){
+  // El mapa del sol también se pinta dentro de la vista, con su cámara y sin escena: ese no se corta.
+  if(abierta&&cam===camera&&sala&&++van===corte){
+   corte=corte+paso<antes?corte+paso:0
+   gl.flush()
+  }
+  return directo.call(this,cam,sala,geometria,material,malla,grupo)
+ }
+ return {
+  // Los dibujos del cuadro anterior dicen dónde cortar éste. Con pocos no hay nada que repartir.
+  empezar(){
+   const partes=Math.min(tramos,Math.floor(van/80))
+   antes=van;van=0
+   paso=corte=partes>1?Math.ceil(antes/partes):0
+   abierta=true
+   gl.flush()
+  },
+  acabar(){abierta=false;gl.flush()}
+ }
+}
+
 export function film(renderer,camera,mobile,sun,{hemi}={}){
  const llaves=new URLSearchParams(globalThis.location?.search)
  const alReves=profundidadInvertida(T,renderer)
@@ -150,6 +180,8 @@ export function film(renderer,camera,mobile,sun,{hemi}={}){
   renderer.domElement.addEventListener?.('webglcontextlost',()=>{consola.soltar();liberar()})
  }
  const secuencia=secuenciaTemporal(consola?ocho:undefined)
+ // El celular no: guardar y volver a cargar la pantalla en cada corte gasta memoria y batería. ?tramos=0, para comparar.
+ const entrega=mobile||llaves.get('tramos')==='0'?null:porTramos(renderer,camera)
  const fragmentShader=`
  varying vec2 st;
  uniform sampler2D frameTex,depthTex;
@@ -204,6 +236,9 @@ export function film(renderer,camera,mobile,sun,{hemi}={}){
   #endif
   #ifdef COMPONER
    vec3 c=texelFetch(frameTex,ivec2(gl_FragCoord.xy),0).rgb;
+  #elif defined(LIGERO)
+   // Android flojo: una lectura por píxel, sin vecinos ni oclusión. En un Mali-G51 el filtro completo cuesta más que la ciudad.
+   vec3 c=texture2D(frameTex,recorte(st)).rgb;
   #else
   #ifdef AA_TEMPORAL
    vec3 c,ca,cb,cc,cd;
@@ -277,7 +312,7 @@ export function film(renderer,camera,mobile,sun,{hemi}={}){
    #endif
    if(hayAo>.5)f=mix(factorLuz(pixel,p.z),vec3(1.),smoothstep(.9,2.6,l)*.7);
    c*=f;
-  #else
+  #elif !defined(LIGERO)
   c*=mix(occlusion(p,noise),1.,smoothstep(.48,1.8,l)*.62);
   #endif
   // Perspectiva aérea. El cielo ya trae la suya.
@@ -397,7 +432,7 @@ export function film(renderer,camera,mobile,sun,{hemi}={}){
  const base={vertexShader:pantalla,depthWrite:false,depthTest:false}
  const marca=consola?{CONSOLA:1}:{},propia=consola?{vertexShader:pantallaIris}:{}
  if(consola)u.exposicionBase=u.exposicion
- const espacial=new T.ShaderMaterial({...base,...propia,uniforms:u,fragmentShader,defines:marca})
+ const espacial=new T.ShaderMaterial({...base,...propia,uniforms:u,fragmentShader,defines:ligero?{...marca,LIGERO:1}:marca})
  const temporal=new T.ShaderMaterial({...base,...propia,uniforms:u,fragmentShader,defines:{...marca,AA_TEMPORAL:1}})
  // Vista 3D reducida: componer a su tamaño y reconstruir la pantalla juntando
  // las muestras de varios cuadros (reconstruir.js).
@@ -467,7 +502,8 @@ export function film(renderer,camera,mobile,sun,{hemi}={}){
   renderer.autoClear=!encima
   try{renderer.render(screen,eye)}finally{renderer.autoClear=limpiar}
  }
- let anterior=0,activo=true,lectura=null,escritura=null
+ // El Android flojo va sin historial: una pasada menos por cuadro y dos imágenes de pantalla menos en memoria.
+ let anterior=0,activo=!ligero,lectura=null,escritura=null
  const pedida=llaves.get('escala3d')
  // Sin orden en la dirección ni del escalador, la decide el tamaño del lienzo.
  let permitir=true,parte=1,escala3d=reduccion(pedida,0),automatica=pedida===null&&!!consola&&llaves.get('reconstruir')!=='0'
@@ -579,8 +615,9 @@ export function film(renderer,camera,mobile,sun,{hemi}={}){
     try{
     const escena=()=>renderer.info?.contarVista?renderer.info.contarVista(city,camera):renderer.render(city,camera)
     const vista=()=>detalle?detalle.vista(renderer,escena):escena()
+    entrega?.empezar()
     alReves?alReves(camera,vista):vista()
-    }finally{reponer()}
+    }finally{entrega?.acabar();reponer()}
     }finally{fin?.()}
    }finally{
     if(activo)secuencia.restaurar(camera)

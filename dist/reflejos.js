@@ -1,4 +1,4 @@
-import {R} from './nivelGrafico.js'
+import {R,ligero as flojo} from './nivelGrafico.js'
 import {rayos} from './rayos.js'
 import {camaraEspejo} from './camaraEspejo.js'
 import {altura} from './relieve.js'
@@ -18,10 +18,12 @@ export const cadenciaCubo={alterno:new URLSearchParams(globalThis.location?.sear
 // La sonda secundaria es omnidireccional. Reutilizar el cubo completo
 // como máximo un cuadro, sólo a pie o con desplazamiento pequeño. Nunca
 // mezclar caras de distintos instantes, ni conservarlo al viajar o cambiar la luz.
-export function relojCubo(){
+// En un Android flojo (pausado) el cubo se repinta cuatro veces por segundo o cada 3 m: son seis vistas de la ciudad.
+export function relojCubo(pausado=false){
  let anterior=-Infinity,x,y,z,hora,reusado=false
  return (p,h,t)=>{
-  const capturar=reusado||t<anterior||t-anterior>=25||h!==hora||
+  const capturar=pausado?t<anterior||t-anterior>=250||h!==hora||(p.x-x)**2+(p.y-y)**2+(p.z-z)**2>9:
+   reusado||t<anterior||t-anterior>=25||h!==hora||
    (p.x-x)**2+(p.y-y)**2+(p.z-z)**2>(cadenciaCubo.alterno?1.6**2:.64**2)
   reusado=!capturar
   if(capturar){anterior=t;x=p.x;y=p.y;z=p.z;hora=h}
@@ -61,7 +63,16 @@ export function reflejos(T,scene,renderer,camera,mats,software,mobile){
  const multiple=renderer.extensions.has('WEBGL_multi_draw')
  const modo=ajustes.get('rayos')
  const trazador=rayos(T,camera,sonda,ligero,modo,renderer)
- const barrio=entorno(T,scene,copia,camera,mats,paredes,ligero,multiple,trazador)
+ // Sólo pide el enlace, que sigue en paralelo. El destino lineal es el de los espejos: cambia la clave del programa.
+ const lineal=new T.WebGLRenderTarget(1,1,{depthBuffer:false})
+ const enlazar=renderer.compile&&renderer.extensions.has('KHR_parallel_shader_compile')?malla=>{
+  // Con los gráficos perdidos crear un programa falla, y cortaría la entrada de lo lejano a la escena.
+  if(renderer.getContext().isContextLost())return
+  const previo=renderer.getRenderTarget(),cara=renderer.getActiveCubeFace(),nivel=renderer.getActiveMipmapLevel()
+  try{renderer.setRenderTarget(lineal);renderer.compile(malla,camera,copia)}
+  finally{renderer.setRenderTarget(previo,cara,nivel)}
+ }:null
+ const barrio=entorno(T,scene,copia,camera,mats,paredes,ligero,multiple,trazador,enlazar)
  // Un muro claro al sol devuelve 2,3 y una nube más: con 8 bits el espejo los
  // recortaba en 1 y el rayo y el cielo no. El alfa (distancia) también gana
  // precisión: a 8 bits su escalón medía tanto como la tolerancia que decide
@@ -160,7 +171,7 @@ export function reflejos(T,scene,renderer,camera,mats,software,mobile){
   espejos.plano.value[i].set(normal.x,normal.y,normal.z,constante)
   espejos.imagen.value=capas.texture
  }
- let fallo=false,refrescar=relojCubo()
+ let fallo=false,refrescar=relojCubo(flojo)
  const ritmo=ritmoCamara()
  function actualizar(hour,detalle){
   if(fallo)return
@@ -211,11 +222,16 @@ export function reflejos(T,scene,renderer,camera,mats,software,mobile){
    renderer.setRenderTarget(previo,cara,nivel)
   }
  }
- const restaurar=()=>{fallo=false;for(const h of hechos)h.edad=Infinity;refrescar=relojCubo();seguir.restaurar()}
+ const restaurar=()=>{
+  fallo=false
+  // `capas` sólo se estrenaba al cambiar de tamaño: al volver los gráficos los vidrios se quedaban sin reflejo.
+  if(mesas[0].width>2)renderer.initRenderTarget(capas)
+  for(const h of hechos)h.edad=Infinity;refrescar=relojCubo();seguir.restaurar();barrio.restaurar()
+ }
  renderer.domElement.addEventListener('webglcontextrestored',restaurar)
  actualizar.dispose=()=>{
   renderer.domElement.removeEventListener('webglcontextrestored',restaurar)
-  seguir.dispose();barrio.dispose();trazador?.dispose();cubo.dispose();for(const m of mesas)m.dispose();capas.dispose()
+  seguir.dispose();barrio.dispose();trazador?.dispose();lineal.dispose();cubo.dispose();for(const m of mesas)m.dispose();capas.dispose()
   sonda.value=mats.env;espejos.imagen.value=null;espejos.peso.value.fill(0)
  }
  return actualizar

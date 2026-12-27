@@ -1,3 +1,5 @@
+import {telefono} from './telefono.js'
+import {soltarImagen} from './soltar.js'
 const archivos=['casual-man','casual-woman','business-man','business-woman']
 // Personas realistas convertidas por source/personas/convertir.py: archivo,
 // clase (0 hombre informal, 1 mujer informal, 2 hombre formal, 3 mujer
@@ -11,6 +13,7 @@ export const realistas=new URLSearchParams(globalThis.location?.search||'').get(
  ['mujer05',3,3],['oficinaf04',3,3],['mujer09',3,2],['mujer68',3,2],['oficinaf01',3,1]
 ]
 const pendientes=new Map()
+const mapaDe=m=>m.scene.getObjectByProperty('isSkinnedMesh',true).material.map
 
 // Conservar la escena original, las texturas y los clips. El parser y el
 // ArrayBuffer completo se pueden liberar al terminar la carga.
@@ -18,7 +21,10 @@ const pendientes=new Map()
 // archivo de una persona realista.
 export function modeloPersona(tipo){
  if(!pendientes.has(tipo)){
-  const carga=(typeof tipo==='string'&&tipo.includes('+')?vestir(tipo):cargar(typeof tipo==='string'?tipo:archivos[tipo])).catch(e=>{pendientes.delete(tipo);throw e})
+  const abrir=()=>typeof tipo==='string'&&tipo.includes('+')?vestir(tipo):cargar(typeof tipo==='string'?tipo:archivos[tipo])
+  // La imagen de la persona, para leerle los colores. En celular se soltó al subirla: se abre otra vez.
+  const conLamina=m=>Object.assign(m,{lamina:async()=>{const i=mapaDe(m).image;return i.soltada?mapaDe(await abrir()).image:i}})
+  const carga=abrir().then(conLamina).catch(e=>{pendientes.delete(tipo);throw e})
   pendientes.set(tipo,carga)
  }
  return pendientes.get(tipo)
@@ -40,7 +46,7 @@ export function personaDe(tipo,semilla=0){
 // adicional (~300 KB), compartida con misiones y avatares.
 let siguiente
 async function descargar(archivo,priority){
- const r=await fetch(new URL('./calle/'+archivo+'.bin',import.meta.url),{priority})
+ const r=await fetch(new URL('./calle/gente/'+archivo+'.bin',import.meta.url),{priority})
  if(!r.ok)throw Error(archivo+' '+r.status)
  return r.arrayBuffer()
 }
@@ -52,6 +58,49 @@ export function anticiparPersona(tipo){
   if(siguiente===reserva)reserva.reloj=setTimeout(()=>{if(siguiente===reserva)siguiente=null},5000)
  })
 }
+// Las personas viajan apretadas, en calle/gente (source/personas/apretar.mjs). Las de siempre siguen en calle/ para las partidas
+// abiertas desde antes de publicar, que no saben abrir éstas. Cómo van: índices, posiciones, normales y láminas como diferencias entre enteros,
+// por columnas. Aquí se rehace el mismo GLB, byte por byte. Uno sin la firma se usa tal cual.
+export const firmaPersona=0x31524550 // «PER1»
+// Orden en que aparecen los vértices en los triángulos y, para cada uno, de cuál conocido sale: otra esquina de su triángulo o el anterior.
+export function recorrer(indices,nv){
+ const orden=new Uint16Array(nv),de=new Uint16Array(nv),visto=new Uint8Array(nv);let n=0
+ for(let t=0;t<indices.length;t+=3)for(let e=0;e<3;e++){
+  const x=indices[t+e];if(visto[x])continue
+  let r=n?orden[n-1]:x
+  for(let q=0;q<3;q++){const y=indices[t+q];if(visto[y])r=y}
+  orden[n]=x;de[n++]=r;visto[x]=1
+ }
+ for(let x=0;x<nv;x++)if(!visto[x]){orden[n]=x;de[n]=n?orden[n-1]:x;n++}
+ return {orden,de}
+}
+export function abrirPersona(datos){
+ if(datos.byteLength<12)return datos
+ const v=new DataView(datos)
+ if(v.getUint32(0,true)!==firmaPersona)return datos
+ const b=new Uint8Array(datos),largo=v.getUint32(4,true),nh=v.getUint32(8,true),mallas=JSON.parse(new TextDecoder().decode(b.subarray(12,12+nh)))
+ const salida=new ArrayBuffer(largo),s=new Uint8Array(salida),w=new DataView(salida)
+ const tapado=mallas.flatMap(([i,ni,nv,campos])=>[[i,2*ni],...campos.map(([d,k])=>[d,4*k*nv])]).sort((x,y)=>x[0]-y[0])
+ let i=12+nh,j=0
+ for(const [d,n] of [...tapado,[largo,0]]){s.set(b.subarray(i,i+d-j),j);i+=d-j;j=d+n}
+ for(const [di,ni,nv,campos] of mallas){
+  const indices=new Uint16Array(ni)
+  for(let k=0,x=0;k<ni;k++){const z=b[i+k]|b[i+ni+k]<<8;x=x+(z>>>1^-(z&1))&65535;indices[k]=x;w.setUint16(di+2*k,x,true)}
+  i+=2*ni
+  const {orden,de}=recorrer(indices,nv),q=new Int32Array(nv)
+  for(const [d,k,paso,ceros] of campos){
+   const n=nv*k
+   for(let e=0,m=i;e<k;e++)for(let c=0;c<nv;c++,m++){
+    const z=b[m]|b[m+n]<<8|b[m+2*n]<<16,x=orden[c],y=(c?q[de[c]]:0)+(z>>>1^-(z&1))
+    q[x]=y;w.setFloat32(d+4*(x*k+e),y/paso,true)
+   }
+   let x=0;for(const c of ceros)w.setFloat32(d+4*(x+=c),-0,true)
+   i+=3*n
+  }
+ }
+ if(i!==b.length)throw Error('Persona incompleta')
+ return salida
+}
 async function cargar(archivo){
  const reserva=siguiente?.archivo===archivo?siguiente:null
  if(reserva){clearTimeout(reserva.reloj);siguiente=null}
@@ -62,7 +111,8 @@ async function cargar(archivo){
  if(new Uint8Array(datos)[0]===31){
   datos=await new Response(new Blob([datos]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
  }
- const {scene,animations,asset}=await new GLTFLoader().parseAsync(datos,'')
+ const {scene,animations,asset}=await new GLTFLoader().parseAsync(abrirPersona(datos),'')
+ if(telefono)scene.traverse(o=>{if(o.material?.map)o.material.map.onUpdate=soltarImagen})
  return {scene,animations,asset,clone}
 }
 
@@ -155,10 +205,11 @@ async function vestir(clave){
 
  await ceder()
  // Atlas doble, con la piel del cuerpo corregida.
- const ia=a.material.map.image,ib=b.material.map.image,S=Math.max(ia.width,ia.height,ib.width,ib.height)
+ const ma=a.material.map.image,mb=b.material.map.image,S=Math.max(ma.width,ma.height,mb.width,mb.height)
  const lienzo=document.createElement('canvas');lienzo.width=2*S;lienzo.height=S
  const c=lienzo.getContext('2d',{willReadFrequently:true})
- c.drawImage(ib,0,0,S,S);c.drawImage(ia,S,0,S,S)
+ // Cada una se dibuja apenas llega: en celular se puede soltar mientras se espera la otra.
+ c.drawImage(await B.lamina(),0,0,S,S);c.drawImage(await A.lamina(),S,0,S,S)
  const piel=(m,nom,x0)=>{
   const g=m.geometry.attributes,datos=c.getImageData(x0,0,S,S).data,suma=[0,0,0];let n=0
   for(let i=0;i<g.position.count;i++){

@@ -11,24 +11,29 @@ import {porNegocio} from './casasBase.js'
 import {barrioDe,sortear,calzadaDe,andenDe,franjasEn} from './casasBarrios.js'
 import {conjuntoDe} from './sedes.js'
 import {telefono as movil} from './telefono.js'
+// Copia de la de soltar.js: este módulo puede llegar tarde a una partida abierta desde antes de publicar, que tiene la vieja.
+const devolver=a=>{if(a.buffer.byteLength>=16384)a.buffer.transfer?.(0)}
 const {ceil,min,max,floor,round,hypot,abs}=Math
 const PISO1=2.72,PISO=2.5,ANDEN=.16,LAMINA='carpinteria',PIEL='pielPopular'
-// En celular las láminas y las pieles se decodifican a la mitad del lado: una cuarta parte de la memoria. Enteras pedían 52 MB
-// sólo para abrir la común, y la página de Safari no los devuelve. Una vez en la GPU se suelta también la copia de JavaScript.
+// Al celular le llegan ya a la mitad del lado (source/telefono.py): una cuarta parte de la memoria y sin abrir la entera, que pedía
+// 52 MB sólo para la común y la página de Safari no los devuelve. En todos, una vez en la GPU se suelta la copia de JavaScript.
+const CASAS=movil?'casas/telefono/':'casas/'
 const fichas={},pedidas=new Map()
 const laminas=new Map(),texturas=new Map() // por familia; '' es la común
 // Color a la izquierda y relieve a la derecha de cada fila: se juntan en RGBA, una capa por turno
 // del navegador para no detener el cuadro.
 async function leerPieles(fam){
  const clave='pieles'+fam;if(!celdasCasas.has(clave))return null
- const r=await fetch('casas/'+clave+'.webp?v='+celdasCasas.get(clave));if(!r.ok)throw Error('Pieles '+r.status)
- const b=await createImageBitmap(await r.blob(),{colorSpaceConversion:'none',...movil&&{resizeWidth:512,resizeQuality:'medium'}}),LADO=b.width/2,n=b.height/LADO,datos=new Uint8Array(LADO*LADO*4*n)
+ const r=await fetch(CASAS+clave+'.webp?v='+celdasCasas.get(clave));if(!r.ok)throw Error('Pieles '+r.status)
+ const b=await createImageBitmap(await r.blob(),{colorSpaceConversion:'none'}),LADO=b.width/2,n=b.height/LADO,datos=new Uint8Array(LADO*LADO*4*n)
  const c=typeof OffscreenCanvas==='function'?new OffscreenCanvas(LADO*2,LADO):Object.assign(document.createElement('canvas'),{width:LADO*2,height:LADO}),g=c.getContext('2d',{willReadFrequently:true})
  for(let k=0;k<n;k++){
   g.drawImage(b,0,k*LADO,LADO*2,LADO,0,0,LADO*2,LADO)
   const q=g.getImageData(0,0,LADO*2,LADO).data
   // La primera fila de la textura es v=0: guardar de abajo hacia arriba.
   for(let y=0,o=k*LADO*LADO*4;y<LADO;y++)for(let x=0,i=(LADO-1-y)*LADO*8;x<LADO;x++,i+=4,o+=4){datos[o]=q[i];datos[o+1]=q[i+1];datos[o+2]=q[i+2];datos[o+3]=q[i+LADO*4]}
+  // Cada fila leída pesa 2 MiB: la común trae 25 y quedaban esperando al recolector en plena carga.
+  devolver(q)
   await (globalThis.scheduler?.yield?.()??new Promise(r=>setTimeout(r,0)))
  }
  b.close();return {datos,lado:LADO,n}
@@ -36,8 +41,8 @@ async function leerPieles(fam){
 const una=(mapa,k,leer)=>{if(!mapa.has(k))mapa.set(k,leer(k).catch(e=>{mapa.delete(k);throw e}));return mapa.get(k)}
 async function leerLamina(fam){
  const clave='lamina'+fam;if(!celdasCasas.has(clave))return null
- const r=await fetch('casas/carpinteria'+fam+'.webp?v='+celdasCasas.get(clave));if(!r.ok)throw Error('Carpintería '+r.status)
- return createImageBitmap(await r.blob(),{premultiplyAlpha:'none',colorSpaceConversion:'none',...movil&&{resizeWidth:1024,resizeQuality:'medium'}})
+ const r=await fetch(CASAS+'carpinteria'+fam+'.webp?v='+celdasCasas.get(clave));if(!r.ok)throw Error('Carpintería '+r.status)
+ return createImageBitmap(await r.blob(),{premultiplyAlpha:'none',colorSpaceConversion:'none'})
 }
 const listas={},paquetes=new Map()
 // Se piden al preparar la primera celda: quien sólo consulta predios no carga el motor gráfico.
@@ -62,11 +67,37 @@ export function sustituye(id,celda){return !!fichas[celda]?.[id]}
 export const hayLamina=fam=>!!(listas[fam]?.imagen&&listas[fam].capas)
 // Cada familia trae, además de lo común, su propia lámina y sus propias pieles: sólo se cargan en sus celdas.
 function material(T,mats){for(const fam in listas)materialDe(fam,T,mats)}
+// Si se pierden los gráficos ya no hay copia que volver a subir: se leen otra vez los archivos, de a uno. Mientras llegan no se
+// sube nada. Lo que falle queda anotado: se reintenta a los 5, 15 y 45 s, luego cada minuto, y de una vez al volver la conexión.
+const subidas=[],faltan=new Set()
+let leyendo=false,fallas=0,cita
+async function reponer(){
+ if(leyendo)return
+ leyendo=true;clearTimeout(cita)
+ for(const q of faltan)try{
+  await q.leer();q.t.needsUpdate=true
+  faltan.delete(q);fallas=0
+ }catch(e){
+  console.warn('Sin láminas de casas',e)
+  cita=setTimeout(reponer,min(60000,5000*3**fallas++))
+  // Al final de la fila: uno que falle siempre no deja sin turno a los de atrás.
+  faltan.delete(q);faltan.add(q)
+  break
+ }
+ leyendo=false
+}
+globalThis.document?.getElementById?.('game')?.addEventListener('webglcontextrestored',()=>{
+ for(const q of subidas){q.t.onUpdate=null;q.t.version=0;faltan.add(q)}
+ fallas=0;reponer()
+})
+globalThis.addEventListener?.('online',()=>{if(faltan.size){fallas=0;reponer()}})
 function materialDe(fam,T,mats){
  const {imagen,capas}=listas[fam]
  if(imagen&&!mats[LAMINA+fam]){
  const t=new T.Texture(imagen);t.colorSpace=T.SRGBColorSpace;t.flipY=false;t.anisotropy=8;t.needsUpdate=true
- if(movil)t.onUpdate=()=>{t.onUpdate=null;imagen.close?.()}
+ const soltar=()=>{t.onUpdate=null;t.image?.close?.()}
+ t.onUpdate=soltar
+ subidas.push({t,async leer(){t.image=await leerLamina(fam);t.onUpdate=soltar}})
  addMat(LAMINA+fam,null,{map:t,alphaTest:.45,side:T.DoubleSide,specular:0x2a2c2e,shininess:42})
  }
  if(!capas||mats[PIEL+fam])return
@@ -74,7 +105,10 @@ function materialDe(fam,T,mats){
  for(const [k,,f='',h=.011] of Object.values(pieles))if(f===fam)hondos[k]=h
  const blanco=new T.DataTexture(new Uint8Array([255,255,255,255]),1,1)
  p.format=T.RGBAFormat;p.type=T.UnsignedByteType;p.colorSpace=T.SRGBColorSpace;p.wrapS=p.wrapT=T.RepeatWrapping;p.minFilter=T.LinearMipmapLinearFilter;p.magFilter=T.LinearFilter
- p.generateMipmaps=true;p.anisotropy=8;p.needsUpdate=true;if(movil)p.onUpdate=()=>{p.onUpdate=null;p.image.data=capas.datos=null};blanco.needsUpdate=true
+ p.generateMipmaps=true;p.anisotropy=8;p.needsUpdate=true;blanco.needsUpdate=true
+ const soltar=()=>{p.onUpdate=null;devolver(p.image.data);p.image.data=capas.datos=null}
+ p.onUpdate=soltar
+ subidas.push({t:p,async leer(){p.image.data=(await leerPieles(fam)).datos;p.onUpdate=soltar}})
  const m=addMat(PIEL+fam,null,{map:blanco,side:T.DoubleSide,specular:0x141414,shininess:10}),antes=m.onBeforeCompile,clave=m.customProgramCacheKey
  // La capa viaja en la parte entera de u (128 por capa); el relieve, en el alfa.
  m.onBeforeCompile=(s,r)=>{
