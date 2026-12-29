@@ -9,8 +9,9 @@ import {readFile,writeFile,mkdir} from 'node:fs/promises'
 import {mkdtempSync,rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {extname,join,resolve} from 'node:path'
+import {fileURLToPath} from 'node:url'
 const arg=process.argv.slice(2),opcion=(k,d)=>{const i=arg.indexOf('--'+k);return i<0?d:arg.splice(i,2)[1]}
-const copia=resolve(opcion('copia',new URL('..',import.meta.url).pathname)),consulta=opcion('consulta','calidad=maxima'),espera=+opcion('espera',6000),win=opcion('win','1280,720')
+const copia=resolve(opcion('copia',fileURLToPath(new URL('..',import.meta.url)))),consulta=opcion('consulta','calidad=maxima'),espera=+opcion('espera',6000),win=opcion('win','1280,720')
 const extra=JSON.parse(await readFile(opcion('extra','/dev/null'),'utf8').catch(()=>'')||'{}')
 const carpeta=resolve(arg.shift()),tomas=arg.map(t=>{const i=t.indexOf(':'),[x,z,a=0,pitch=0,alto=1.955,nivel=0]=t.slice(i+1).split(',').map(Number);return {nombre:t.slice(0,i),x,z,a,pitch,alto,nivel}})
 await mkdir(carpeta,{recursive:true})
@@ -27,6 +28,8 @@ const servidor=createServer(async(req,res)=>{try{
 await new Promise(r=>servidor.listen(0,'127.0.0.1',r))
 const sleep=ms=>new Promise(r=>setTimeout(r,ms)),cdp=20000+Math.floor(Math.random()*20000),perfil=mkdtempSync(tmpdir()+'/fotos-')
 const chrome=spawn('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',['--headless=new','--remote-debugging-port='+cdp,'--user-data-dir='+perfil,'--use-angle=metal','--enable-gpu','--ignore-gpu-blocklist','--window-size='+win,'--no-first-run','about:blank'],{stdio:'ignore'})
+// Vigila desde afuera: si este guion muere de cualquier forma, aun con kill -9, su Chrome se cierra y el perfil se borra.
+spawn('/bin/sh',['-c',`while kill -0 ${process.pid} 2>/dev/null&&kill -0 ${chrome.pid} 2>/dev/null;do sleep 1;done;sleep 1;case "$(ps -o command= -p ${chrome.pid} 2>/dev/null)" in *"$0"*) kill ${chrome.pid};sleep 2;kill -9 ${chrome.pid} 2>/dev/null;;esac;rm -rf "$0"`,perfil],{detached:true,stdio:'ignore'}).unref()
 const cerrar=()=>{chrome.kill();servidor.close();servidor.closeAllConnections?.();try{rmSync(perfil,{recursive:true,force:true})}catch{}}
 for(const s of ['SIGTERM','SIGINT','SIGHUP','SIGALRM'])process.on(s,()=>{cerrar();process.exit(1)})
 setTimeout(()=>{console.error('Tope de 6 minutos');cerrar();process.exit(2)},360000).unref()

@@ -1,7 +1,9 @@
 // Piso, muros y entradas de las estaciones troncales. Sin mallas: lo usan el
 // dibujo (estacionTM.js), los pasajeros, el jugador, los autos y las pruebas.
 import {plantasTM} from './plantaTM.js'
+import {ajustarPlanta} from './portalNortePlano.js'
 import {estacionesElevadas,salidasElevadas} from './crucesZonas.js'
+import {ajustarPortal80} from './portal80Plano.js'
 const {abs,ceil,cos,floor,hypot,max,min,sin}=Math
 // Cota del andén sobre el MDT: calzada (.188) más la altura de embarque.
 export const ANDEN=1.258,ACERA=.32,RAMPA=11
@@ -19,7 +21,7 @@ function distancia(x,z,a,b,c,d){
  return hypot(x-a-t*u,z-b-t*v)
 }
 // Las estaciones cerradas (estado 1) se dibujan tras un cerramiento y no tienen piso.
-export const estacionesTM=plantasTM.map(e=>{
+export const estacionesTM=plantasTM.map(ajustarPlanta).map(ajustarPortal80).map(e=>{
  const xs=e.piezas.flatMap(p=>p[1].map(q=>q[0])),zs=e.piezas.flatMap(p=>p[1].map(q=>q[1]))
  return {...e,x:e.ancla[0],z:e.ancla[1],a:e.ancla[2],abierta:e.estado===0,
   caja:[min(...xs),min(...zs),max(...xs),max(...zs)],
@@ -145,14 +147,20 @@ export function muroTM(x,z,r){
  return false
 }
 // Volumen visto desde la calle, para autos y peatones a ras. La boca de una
-// rampa a nivel queda libre para que se pueda entrar y salir.
-export function bloqueoTM(x,z,r=0){
+// rampa a nivel queda libre para que se pueda entrar y salir. `desnivel` es la
+// cota de quien pasa sobre el MDT: una estación montada en un puente ocupa la
+// losa y no la calle de abajo. Sin `altura` cuenta la planta, a cualquier cota.
+export function bloqueoTM(x,z,r=0,altura=null,desnivel=0){
  for(const e of cercaTM(x,z))for(const p of e.piezas){
   const [a,b,c,d]=p.caja
   if(x<a-r||x>c+r||z<b-r||z>d+r)continue
   let toca=contiene(p.puntos,x,z)
   if(!toca&&r>0)for(let i=0,j=p.puntos.length-1;i<p.puntos.length;j=i++)if(distancia(x,z,...p.puntos[j],...p.puntos[i])<r){toca=true;break}
   if(!toca)continue
+  if(altura){
+   const sobre=estacionesElevadas[e.id]?desnivel+altura(x,z)-sueloDe(e,altura)(x,z):desnivel
+   if(sobre<=-1.5||sobre>=.6)continue
+  }
   if(e.abierta&&p.rampa&&r<.6){
    const [X,Z,g,w]=p.entrada,u=x-X,v=z-Z,fuera=u*sin(g)-v*cos(g)
    if(fuera>-1.4&&abs(u*cos(g)+v*sin(g))<w*.5-min(r,.2))continue

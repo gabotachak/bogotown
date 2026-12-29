@@ -38,6 +38,14 @@ function verificarParaderos15(T,scene,mats){
   assert.equal(ray.intersectObjects(objetos,false).length,0,'Paso libre tras el paradero, z='+z)
  }
 }
+// Una coordenada de textura sin valor pinta el muro con NaN: sale negro y el
+// resplandor lo rodea de una luz blanca enorme, sobre todo de noche.
+function verificarTextura(scene){
+ for(const o of scene.children){
+  const uv=o.isMesh&&o.geometry.attributes.uv
+  if(uv)assert.ok(uv.array.every(Number.isFinite),'Coordenada de textura sin valor en '+(o.material.name||o.material.type))
+ }
+}
 // Three prueba el rayo contra cada triángulo de la malla. Aquí se parte en grupos seguidos con su caja
 // y sólo se le pasan los que el rayo cruza: los impactos son los mismos.
 const GRUPO=96
@@ -68,6 +76,7 @@ async function preparar(){
  const gfx=`
  import * as T from './three.module.min.js'
  import {reflejar} from './metal.js'
+ import {materialRaya} from './rayas.js'
  import {brillo,darBrillo,corregirAlbedo,hojaClara,destelloGLSL} from './brillo.js'
  export {T}
  export const scene=new T.Scene(),mobile=false
@@ -81,7 +90,7 @@ async function preparar(){
  ${parte('export class Batch','export function lighting')}
  `
  const modulos=['three.core.min','three.module.min','barrio','parqueo93','cupos','calzadaCerrada','autosQuietos','jardines14a','explanada93','frente93Amarilla','frenteActividad','detalleSur','aceraSur','detalleNorte','esquinaSur','sur17',
-  'turnos','telefono','dieciseis','avenida','occidente','norte','frentes','metal','brillo','luzDelDia','sombraLejana','soloProfundidad','optica','arborizacion','casasBarrios','casasPiezas','casasPieles','casasBase','casasCalle','casasPlana','casasLadera','casasObrero','casasMedia','casasAntiguas','casasConjuntos','casasNorte','casasIndice','huellasFoto','patina','corredores','corredoresDatos','relieve','urbana','fachadasNorte','norteDatos','semaforos','semaforosDatos','glorieta63','nivelGrafico','movilidad']
+  'rayas','turnos','telefono','dieciseis','avenida','occidente','norte','frentes','metal','brillo','luzDelDia','sombraLejana','soloProfundidad','optica','arborizacion','casasBarrios','casasComercio','casasZonas','casasFranjas','sanCristobalComercio','sanCristobalCalles','subaCalles','subaGente','subaOccidente','subaOccidenteDatos','subaConejera','subaConejeraDatos','subaTorres','calle80Comercio','portal80Comercio','norteComercio','kennedyOccidenteComercio','kennedyOccidenteCalles','tunjuelitoLetras','tunjuelitoOccidenteCalles','tunjuelitoOccidenteLadera','tunjuelitoOccidenteLaderaDatos','tunjuelitoOccidenteComercio','tunjuelitoComercio','tunjuelitoLetras','casasPiezas','casasPieles','fontibonCalles','fontibonCallesDatos','fontibonGente','fontibonHumedales','fontibonHumedalesDatos','fontibonSitios','fontibonSitiosDatos','fontibonRonda','fontibonRondaDatos','casasBase','casasCalle','casasPlana','casasLadera','casasObrero','casasMedia','casasAntiguas','casasConjuntos','subaOrienteComercio','subaOrienteLetras','subaOrienteVivienda','colinaCasasDatos','colinaRecetas','colinaComercio','colinaComercioDatos','colinaCedritos','colinaCedritosDatos','cedritosLocales','zonaTMarcas','calle63Marcas','calle53Marcas','chapineroTreceMarcas','casasNorte','bosaOccidenteRecetas','bosaOccidenteConjuntos','bosaOccidenteComercio','bosaOccidenteComercioDatos','bosaOrienteComercio','casasSimonBolivar','simonBolivarComercio','simonBolivarComercioDatos','casasSantafe','letrasCalle','cedritosComercio','cedritosComercioDatos','cedritosLocales','cedritos','cedritosDatos','cedritosTorres','calle63Marcas','chapineroTreceMarcas','zonaTMarcas','campinComercio','campinComercioDatos','puenteArandaRecetas','puenteArandaNaves','puenteArandaTableros','puenteArandaComercio','puenteArandaComercioDatos','puenteArandaHitos','puenteArandaHitosDatos','puenteArandaGrafiti','puenteArandaMurosDatos','candelariaBarrio','candelariaComercio','candelariaComercioDatos','letrasCalle','bolivarComercio','bolivarCalles','bosaOccidenteComercio','bosaOccidenteComercioDatos','kennedyOrienteComercio','kennedyOrienteCalles','rafaelUribeCasas','rafaelUribeCalles','rafaelUribeConjuntosDatos','bosaOccidenteComercio','bosaOccidenteComercioDatos','martiresComercio','martiresComercioDatos','narinoLamina','narinoComercio','narinoComercioDatos','narinoVitrinas','narinoSitios','engativaComercioDatos','engativaComercio','usmeSurComercio','usmeSurEjes','casasIndice','huellasFoto','patina','corredores','corredoresDatos','relieve','urbana','fachadasNorte','norteDatos','semaforos','semaforosDatos','glorieta63','nivelGrafico','movilidad','bosaComercio']
  await Promise.all([
   writeFile(join(tmp,'render.js'),gfx),writeFile(join(tmp,'package.json'),'{"type":"module"}'),
   ...modulos.map(n=>copyFile(new URL(n+'.js',base),join(tmp,n+'.js')))
@@ -96,6 +105,7 @@ async function preparar(){
   fetch('ciudad/nucleo.json').then(r=>r.json()),cargarRelieve()])
  data[0]=data[0].filter(([id])=>ids.includes(id))
  build(data)
+ verificarTextura(scene)
  verificarParaderos15(T,scene,mats)
  for(const o of scene.children)asentar(o)
  const [f,m,c]=await Promise.all(['-1_-2','balcony93-m','balcony93-c'].map(async nombre=>

@@ -1,3 +1,4 @@
+import {cuadro} from './turnos.js'
 import {plan} from './planificador.js'
 import {plano94} from './ramales94.js'
 import {anden94,mallasCruces94} from './cruces94.js'
@@ -241,6 +242,23 @@ function contraMuro(x,z){
   if((x-a[0]-t*dx)**2+(z-a[1]-t*dz)**2<.0625)return true
  }
  return false
+}
+
+// Islotes entre ramales: huecos del contorno de la excavación a los que no llega ni un tablero
+// ni un andén. Desde la calle no hay cómo pasar, así que tampoco debe haber gente.
+let islotes
+function buscarIslotes(){
+ const llega=(x,z)=>hueco94(x,z)&&(enTablero(x,z)||anden94(x,z))
+ return plano94.bordes.flatMap(([,...huecos])=>huecos).filter(borde=>!borde.some(([x,z],i)=>{
+  const [X,Z]=borde[(i+1)%borde.length],L=Math.hypot(X-x,Z-z),u=(X-x)/L,v=(Z-z)/L
+  for(let s=0;s<L;s+=.5)for(const e of [-.3,.3])if(llega(x+s*u+e*v,z+s*v-e*u))return true
+  return false
+ })).map(borde=>[borde])
+}
+export function islote94(x,z){
+ if(x<recorte[0]||x>recorte[2]||z<recorte[1]||z>recorte[3])return false
+ islotes??=indexarPoligonos(buscarIslotes())
+ return islotes(x,z)
 }
 
 export function offset94(x,z,a,anterior=0){
@@ -664,7 +682,7 @@ export function hundido(T,scene,altura,mats={}){
   await pedirRelieve()
   do{
    avanzar(performance.now()+3.5)
-   if(tarea)await new Promise(requestAnimationFrame)
+   if(tarea)await cuadro()
   }while(tarea)
   grupo.visible=cerca(x,z)
  }

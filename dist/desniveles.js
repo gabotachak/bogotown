@@ -32,10 +32,12 @@ export function desnivelSeccion(h,eje,suelo){
 }
 function indexar(nombre,rutas,local=false,recto=false){
  const caja=[Infinity,Infinity,-Infinity,-Infinity]
- for(const [ancho,,bus,entrada,salida,eje,cerrado,peatonal] of rutas){
+ for(const ruta of rutas){
+  // Por posición, como en transito.js: entre corchetes falla a veces en iPhone y el juego no abría.
+  const ancho=ruta[0],bus=ruta[2],entrada=ruta[3],salida=ruta[4],eje=ruta[5],cerrado=ruta[6],peatonal=ruta[7]
   for(let i=1;i<eje.length;i++){
    // El quinto dato de una estación es su semiancho, donde la calzada se angosta.
-   const [x,z,h,,p=ancho,,techada]=eje[i-1],[X,Z,H,,q=ancho,,techo]=eje[i],du=X-x,dv=Z-z,L=hypot(du,dv)
+   const A=eje[i-1],B=eje[i],x=A[0],z=A[1],h=A[2],p=A[4]??ancho,techada=A[6],X=B[0],Z=B[1],H=B[2],q=B[4]??ancho,techo=B[6],du=X-x,dv=Z-z,L=hypot(du,dv)
    if(L<.003)continue
    // El margen cubre el pretil y el cuerpo de quien se acerca (excavado).
    const a=min(x,X),b=min(z,Z),c=max(x,X),d=max(z,Z),w=max(p,q)+1.4
@@ -202,9 +204,11 @@ export function bordillosEnSuperficie(bordes,id,jardines){
  if(!datos)return bordillosDeZonas(bordes,id)
  const [ajustes,huerfanos]=datos
  if(jardines)for(let k=huerfanos.length-1;k>=0;k--)jardines.splice(huerfanos[k],1)
- return bordes.flatMap((borde,i)=>{
+ // Los que salen se guardan aparte: el andén de enfrente todavía mide contra ellos hasta dónde puede llegar (ciudad.js).
+ const retirados=[],quedan=bordes.flatMap((borde,i)=>{
   const cortes=ajustes[i]
   if(!cortes)return [borde]
+  for(const k of cortes)if(borde[k])retirados.push([borde[k-1].slice(),borde[k].slice()])
   const piezas=[]
   let desde=0
   for(const hasta of cortes){
@@ -214,6 +218,8 @@ export function bordillosEnSuperficie(bordes,id,jardines){
   if(borde.length-desde>1)piezas.push(borde.slice(desde))
   return piezas
  })
+ if(retirados.length)quedan.retirados=retirados
+ return quedan
 }
 
 // El código del programa es común a todos los recortes del suelo (recortes.js).
@@ -316,7 +322,8 @@ function* construir(T,{nombre,rutas},altura,materiales){
   }
   lista.push(i,i+1,i+2,i,i+2,i+3)
  }
- for(const [ancho,carriles,bus,entrada,salida,eje,cerrado,peatonal,separador] of rutas){
+ for(const ruta of rutas){
+  const ancho=ruta[0],carriles=ruta[1],bus=ruta[2],entrada=ruta[3],salida=ruta[4],eje=ruta[5],cerrado=ruta[6],peatonal=ruta[7],separador=ruta[8]
   let recorrido=0
   const estaciones=eje.map(([x,z,h,lados=0,semi=ancho,cima,techada],i)=>{
    const anterior=eje[max(0,i-1)],siguiente=eje[min(eje.length-1,i+1)]

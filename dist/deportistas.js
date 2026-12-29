@@ -9,7 +9,7 @@ import {sueloDePie} from './personajes.js'
 import {altura} from './relieve.js'
 import {bloqueo,calleCercana,carrilParalelo} from './espacio.js'
 import {invasionTM} from './carrilTM.js'
-import {hueco94} from './hundido.js'
+import {hueco94,islote94} from './hundido.js'
 
 const {sin,cos,atan2,hypot,min,max,abs,floor,round,acos,exp,sqrt,PI}=Math
 const paso=t=>t<=0?0:t>=1?1:t*t*(3-2*t)
@@ -29,8 +29,9 @@ const RADIO=mobile?52:72,RADIO_PARQUE=mobile?40:56
 // las de buzo o chaqueta liviana y tenis.
 const PERSONAS=mobile?['hombre17','mujer07','mujer14']:
  ['hombre17','mujer04','hombre04','mujer08','hombre12','mujer14','hombre07','mujer07']
-// Parque de la 93 (con sus andenes) y El Virrey, plano local en metros.
-const PARQUES=[[358,548,-234,-138],[-522,1160,425,547]]
+// Parque de la 93 (con sus andenes), El Virrey, el Simón Bolívar y la Virgilio Barco, plano local en metros.
+// Timiza y Villa del Río, en Kennedy.
+const PARQUES=[[358,548,-234,-138],[-522,1160,425,547],[-6860,-6280,11560,12240],[-7010,-6640,12500,12790],[-3440,-2690,3420,4420],[-2640,-2300,3700,4110]]
 const enParque=(x,z)=>PARQUES.some(([a,b,c,d])=>x>a&&x<b&&z>c&&z<d)
 
 // ---------- Rutas de trote ----------
@@ -103,7 +104,7 @@ function libres(r,i){
  const x=r.px[i],z=r.pz[i],u=r.tx[i],v=r.tz[i]
  for(let k=0;k<5;k++){
   const o=r.carriles[k],X=x-v*o,Z=z+u*o
-  if(!bloqueo(X,Z,.3,null,false)&&calleCercana(X,Z)[0]>.25&&!hueco94(X,Z)&&!invasionTM(X,Z,.38)&&!carrilParalelo(X,Z,u,v))m|=1<<k
+  if(!bloqueo(X,Z,.3,null,false)&&calleCercana(X,Z)[0]>.25&&!hueco94(X,Z)&&!islote94(X,Z)&&!invasionTM(X,Z,.38)&&!carrilParalelo(X,Z,u,v))m|=1<<k
  }
  return r.libre[i]=m
 }

@@ -1,3 +1,4 @@
+import {cuadro} from './turnos.js'
 import {revisionRelieve} from './relieve.js'
 import {fabricaBus,puertasBus} from './articulado.js'
 import {fabricaEstacionTM,puertasEstacion} from './estacionTM.js'
@@ -96,12 +97,12 @@ export function transmilenio(T,scene,altura,offsetPuente=()=>0,mats={}){
   for(let i=0;i<trabajos.length;i++){
    const [o,construir]=trabajos[i]
    construir(o)
-   if(i+1<trabajos.length&&performance.now()>=hasta){await new Promise(requestAnimationFrame);hasta=performance.now()+2}
+   if(i+1<trabajos.length&&performance.now()>=hasta){await cuadro();hasta=performance.now()+2}
   }
  }
  function bloqueo(x,z,r,desnivel=0,excepto=null){
   // Desde el andén (nivel de embarque) los muros los resuelve pisoTM.js.
-  if(desnivel>-1.5&&desnivel<.6&&bloqueoTM(x,z,r))return true
+  if(bloqueoTM(x,z,r,altura,desnivel))return true
   return flota.bloqueo(x,z,r,desnivel,excepto)
  }
  // La mezcla de sonido lee la misma flota sin copiar posiciones por cuadro.

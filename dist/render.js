@@ -17,14 +17,18 @@ import {marcarActores} from './reconstruir.js'
 import {trazoReducido} from './trazoReducido.js'
 import {prepararLuz,atenuarRebote} from './iluminacion.js'
 import {resolucion,reduccionInicial} from './escala.js'
+import {materialRaya} from './rayas.js'
 import {vegetacion} from './vegetacion.js'
 import {variarSuelos} from './suelos.js'
 import {muros,murosGLSL,camposMuro,conPatina} from './patina.js'
 import {conCortina} from './muroCortina.js'
 import {soltarLienzos,soltarImagen} from './soltar.js'
-import {telefono} from './telefono.js'
+import {telefono,mobile as deCelular} from './telefono.js'
 import {insistir} from './turnos.js'
 import {apartes,abrirAparte} from './texturasAparte.js'
+import {comprimidas,abrirComprimida} from './texturasCelular.js'
+import {dosVueltas} from './dosVueltas.js'
+import {sinOpcionesRepetidas} from './opcionesTextura.js'
 import {brillo,darBrillo,orientarCielo,corregirAlbedo,hojaClara,destelloGLSL} from './brillo.js'
 import * as T from './three.module.min.js';
 export {T}
@@ -57,7 +61,7 @@ export const pick=a=>a[Math.floor(rnd()*a.length)],rand=(a,b)=>a+(b-a)*rnd()
 export function semillaArbolado(){seed=1542271461}
 // 1 mientras la avioneta va en el aire (cerros.js).
 export const enVuelo={value:0}
-export const mobile=matchMedia('(pointer:coarse)').matches
+export const mobile=deCelular
 if(telefono)soltarLienzos(T)
 export const scene=new T.Scene(),camera=new T.PerspectiveCamera(71,1,.085,26000)
 // La escena es el sistema de coordenadas fijo del mapa. Los hijos que sí
@@ -76,6 +80,8 @@ if(!telefono){
 // en la consola un sombreador que no compila: en celular no se piden.
 if(telefono)renderer.debug.checkShaderErrors=false
 const gl=renderer.getContext(),di=gl.getExtension('WEBGL_debug_renderer_info')
+dosVueltas(renderer,T)
+sinOpcionesRepetidas(gl,renderer.domElement)
 export const software=di&&/swiftshader|llvmpipe/i.test(gl.getParameter(di.UNMASKED_RENDERER_WEBGL))
 brillo.activo&&=!mobile&&!software
 if(brillo.activo)orientarCielo(T.ShaderChunk)
@@ -204,10 +210,10 @@ function claveCodigo(m,nombre){
 // media. El color del vértice es el de la foto y no se debe oscurecer.
 const grano=media=>`diffuseColor.rgb=vColor*mix(1.,dot(texture2D(map,vMapUv).rgb,vec3(.2126,.7152,.0722))/${media},.6);`
 const granoFoto={ladrilloFoto:grano('.059'),concretoFoto:grano('.17')}
-// Muros bañados de luz de noche, con la fuerza en uv.x: cálida si es positiva (Monserrate) y azul si es negativa (Movistar Arena).
+// Muros bañados de luz de noche, con la fuerza en uv.x: cálida si es positiva (Monserrate) azul si es negativa y roja de -10 para abajo (la arena de El Campín).
 export function calDeNoche(){
  if(mats.calMonserrate)return
- const m=addMat('calMonserrate',null,{side:2},'outgoingLight+=timeOfDay*(vUv.x<0.?-vUv.x*vec3(.035,.13,1.):vColor*vUv.x*vec3(.24,.205,.15));')
+ const m=addMat('calMonserrate',null,{side:2},'outgoingLight+=timeOfDay*(vUv.x<-10.?-(vUv.x+10.)*vec3(.36,.002,.006):vUv.x<0.?-vUv.x*vec3(.0,.075,.44):vColor*vUv.x*vec3(.24,.205,.15));')
  m.defines={...m.defines,USE_UV:1}
 }
 export function addMat(key,map,props={},shader='',uniforms={}){
@@ -223,7 +229,7 @@ export function addMat(key,map,props={},shader='',uniforms={}){
  if(['grass','paving','old','pavers','paint','road'].includes(key))m.userData.radioSuelo=525
  const hoja=key==='oak'||key==='ash'||key==='follaje'||key==='briznas'
  const mate=hoja||['grass','paint','paving','old','pavers','cement','concretoFoto','solid','brick','ladrilloFoto','clay','ladrilloVirrey',
-  'trunk','urbano','travertino','adoquin93','adoquinUsaquen','losa93a','rojo93','mural15','perforado15','banca93'].includes(key)||key.startsWith('pielPopular')
+  'trunk','urbano','travertino','adoquin93','adoquinUsaquen','losa93a','rojo93','mural15','perforado15','banca93','calleViva'].includes(key)||key.startsWith('pielPopular')
  const indirecta=mats.iluminacion?.acepta(key)
  if(indirecta||shader||mate){
   const cristal=Object.values(uniforms).includes(mats.sonda)
@@ -262,7 +268,7 @@ export function addMat(key,map,props={},shader='',uniforms={}){
      #include <fog_fragment>
      float monte=smoothstep(20.,59.,vW.y)*(1.-enVuelo);
      float distCopa=length(vW.xz-cameraPosition.xz);
-     vec3 sombraCopa=mix(vec3(.098,.165,.135),vec3(.041,.049,.069),timeOfDay);
+     vec3 sombraCopa=mix(vec3(.040,.064,.018),vec3(.0016,.0029,.0015),timeOfDay);
      gl_FragColor.rgb=mix(gl_FragColor.rgb,sombraCopa,smoothstep(140.,365.,distCopa)*monte);
      if(distCopa>${copasVivas?'radioCopas-48.':radioArbol-48+'.'}){
       float coberturaArbol=smoothstep(${copasVivas?'radioCopas-48.,radioCopas':radioArbol-48+'.,'+radioArbol+'.'},distCopa);
@@ -344,12 +350,18 @@ export async function setup(){
  const luz=gi==='0'?null:prepararLuz(T,gi)
  const files='red_brick red_bricks_04 red_bricks_04N concrete_wall_004 concrete_pavement_02 concrete_pavement_02N concrete_floor_02 red_brick_pavers asphalt_02 asphalt_02N cesped cortezas oak ash arbolado sky ao wooden_lounge lebombo variacion_suelo granos_asfalto'.split(' ')
  let n=0
- const llegan=[]
+ const llegan=[],livianas=comprimidas(renderer)
  await Promise.all(files.map(async k=>{
   const falta=()=>{throw Error('Falta la imagen '+k)}
-  let t,traer
-  if(apartes.has(k))[t,traer]=abrirAparte(T,renderer,k+'.webp')
-  else t=await insistir(()=>loader.loadAsync(k+(k==='sky'?'.jpg?cumulos':k=='ao'?'.png':k==='asphalt_02'||k==='asphalt_02N'?'.webp?v=2':'.webp'))).catch(falta)
+  // Si la liviana no llega o viene dañada, se sigue con la de siempre.
+  let t=livianas.has(k)?await abrirComprimida(T,k).catch(e=>{console.warn('Sin textura liviana',k,e)}):null,traer,veces=0
+  const liviana=!!t
+  if(!liviana&&apartes.has(k))[t,traer]=abrirAparte(T,renderer,k+'.webp')
+  else if(!liviana){
+   const url=k+(k==='sky'?'.jpg?cumulos':k==='asphalt_02'||k==='asphalt_02N'?'.webp?v=2':'.webp')
+   // Cada intento con otra dirección: Safari puede guardar la imagen que falló y devolver esa misma falla sin volver a pedirla.
+   t=await insistir(()=>loader.loadAsync(url+(veces++?(url.includes('?')?'&':'?')+'intento='+veces:''))).catch(falta)
+  }
   tex[k]=t
   if(!k.endsWith('N')&&k!=='ao'&&k!=='variacion_suelo'&&k!=='granos_asfalto')t.colorSpace=T.SRGBColorSpace
   if(!['ash','oak','arbolado','ao','sky'].includes(k))t.wrapS=t.wrapT=T.RepeatWrapping
@@ -357,7 +369,7 @@ export async function setup(){
   // La oclusión del núcleo sólo se lee en rojo: un byte por texel, no cuatro.
   if(k==='ao')t.format=T.RedFormat
   if(traer)llegan.push(traer().catch(falta))
-  else if(telefono)t.onUpdate=soltarImagen
+  else if(telefono&&!liviana)t.onUpdate=soltarImagen
   $('#track').style.setProperty('--avance',++n/(files.length+3))
  }))
  texturasListas=Promise.all(llegan);texturasListas.catch(()=>{})
@@ -387,6 +399,12 @@ export async function setup(){
  // Copia de `solid`: comparte su programa.
  const {onBeforeCompile,customProgramCacheKey}=mats.solid
  mats.hilo=Object.assign(mats.solid.clone(),{onBeforeCompile,customProgramCacheKey,userData:{...mats.solid.userData,sinSombra:true,sinReflejo:true}})
+ mats.raya=materialRaya(T,mats.solid)
+ // Huecos, bolsas y obras de la calle, con una sola lámina (calleViva.js). Una pasada: si no, three dibuja las dos caras aparte.
+ // La lámina llega después de entrar: hasta entonces la malla no se dibuja.
+ Object.assign(tex.calle_viva=new T.Texture(),{colorSpace:T.SRGBColorSpace})
+ addMat('calleViva','calle_viva',{transparent:true,alphaTest:.03,side:T.DoubleSide,forceSinglePass:true})
+ Object.assign(mats.calleViva.userData,{sinSombra:true,sinReflejo:true})
  addMat('steel',null,{side:T.DoubleSide,envMap:mats.env,combine:T.MixOperation,reflectivity:.28,specular:0x7f7f7f,shininess:58})
  // Postes y piezas delgadas: trazan a resolución completa (ver cars.js).
  reflejar(mats.steel,mats.sonda,false,'postes')
@@ -471,7 +489,7 @@ let gradual
 export let ciclosSol,lejos
 export function iniciarEncuadre(){
  if(corteVista)return
- corteVista=prepararEncuadre(T,scene,camera,mobile,!mobile,enVuelo)
+ corteVista=prepararEncuadre(T,scene,camera,mobile,!mobile,enVuelo,mobile&&telefono&&renderer.extensions.has('WEBGL_multi_draw'))
  // El núcleo recibe calleFija tras asentar el terreno, antes del primer dibujo.
  if(!mobile&&new URLSearchParams(location.search).get('solGradual')!=='0'){
   gradual=solGradual(T,renderer,scene,sun)
@@ -617,7 +635,7 @@ function dibujarCuadro(medirFase,detalle,avioneta){
 // Indexed, spatially chunked geometry with shared materials
 export class Batch{
  // Desde el aire no miden ni un píxel a más de 450 m, y cada uno es otra llamada de dibujo (encuadre.js).
- static menudos=new Set(['paint','senalSitp','senalVia','escaparates','difusorVirrey','warm','vidrioSitp'])
+ static menudos=new Set(['paint','raya','senalSitp','senalVia','escaparates','difusorVirrey','warm','vidrioSitp'])
  // Materiales sin mapa ni lectura de UV: no se guarda ni se sube el atributo uv (8 bytes menos por vértice).
  static sinUV=new Set(['solid','paint','steel','warm','hilo','difusorVirrey'])
  // El vidrio saca de vColor.r la semilla de cada cuarto (81.3*room): redondear a 16 bits apaga o corre ventanas.
@@ -809,16 +827,18 @@ export class Batch{
   recortar(vertices){this.length=3*vertices;this.lista.length=(this.ancha?3:4)*vertices}
   devolver(){this.lista.devolver()}
  }
- static lote(m,compactar=true){
+ static lote(m,compactar=true,soldar=compactar){
   const editable=m==='grass'||m==='paving',A=Batch.Lista
   // El arbolado consulta y modifica el terreno antes de terminarlo. Sus
   // coordenadas y colores intermedios conservan la precisión de Number.
   return {m,pos:editable?[]:new A(Float32Array),n:compactar&&m!=='baldosaT'&&!Batch.normalExacta.has(m)&&!Batch.suelosNormales.has(m)?new Batch.Compacta(false):new A(Float32Array),
    c:editable?[]:compactar&&!Batch.colorExacto.has(m)?new Batch.Compacta(true):new A(Float32Array),
-   u:compactar&&Batch.sinUV.has(m)?null:new A(Float32Array),i:editable?[]:new A(Uint32Array)}
+   u:soldar&&Batch.sinUV.has(m)?null:new A(Float32Array),i:editable?[]:new A(Uint32Array)}
  }
  constructor(group=scene,split=true,compactar=true){
   this.g=group;this.chunks={};this.split=split;this.compactar=compactar&&Batch.compacto!==false
+  // En celular no nace compacto, pero sí sin vértices repetidos ni láminas que nadie lee: todo lo que sigue es más chico.
+  this.soldar=compactar
   this.origen=V();this.lado=V();this.normal=V()
  }
  face(m,p,c,uv=Batch.uv,norms=null){
@@ -849,7 +869,7 @@ export class Batch{
   const tam=agrupar?96:64
   const dividir=this.split&&(!agrupar||m==='solid'||m==='oak'||m==='ash')
   const key=dividir?m+'_'+Math.floor(A[0]/tam+.5)+'_'+Math.floor(A[2]/tam+.5):m
-  const o=this.chunks[key]??=Batch.lote(m,this.compactar),a=o.pos.length/3
+  const o=this.chunks[key]??=Batch.lote(m,this.compactar,this.soldar),a=o.pos.length/3
   // Las caras planas comparten una normal y normalmente un color. Los
   // vectores de trabajo pertenecen al lote y no se guardan en las mallas.
   if(!norms){
@@ -882,6 +902,7 @@ export class Batch{
   }
   o.i.push(a,a+1,a+2);if(p.length===4)o.i.push(a,a+2,a+3)
  }
+ raya(p,c,uv){this.face('raya',p,c,uv)}
  box(m,c,x,y,z,w,h,d,angle=0){
   this.apoyoSalto?.(m,x,y,z,w,h,d,angle)
   let u=Math.cos(angle),v=Math.sin(angle)
@@ -908,9 +929,9 @@ export class Batch{
   // En una cuadra sin divisiones cada lado del tubo comparte la arista
   // anterior. Mantener la costura final (otra UV) y el orden de los triángulos.
   // Los filtros de fachada necesitan recibir cada cara por separado.
-  if(this.compactar&&!this.split&&this.g?.userData?.calleFija&&this.face===caraPropia&&!Array.isArray(c)&&
+  if(this.soldar&&!this.split&&this.g?.userData?.calleFija&&this.face===caraPropia&&!Array.isArray(c)&&
      (m==='trunk'||m==='solid'||m==='steel'||m==='hilo')){
-   const o=this.chunks[m]??=Batch.lote(m,this.compactar),color=col(c)
+   const o=this.chunks[m]??=Batch.lote(m,this.compactar,this.soldar),color=col(c)
    for(let i=0;i<circulo.length;i+=2){
     n.copy(u).multiplyScalar(circulo[i]).addScaledVector(v,circulo[i+1])
     const j=o.pos.length/3,t=franja+(i/2)/N
@@ -943,11 +964,11 @@ export class Batch{
  *terminar(){
   let usados=0
   for(const o of Object.values(this.chunks)){
-   const mat=(this.materiales??mats)[o.m]
+   const mat=(this.materiales??mats)[o.m]??(o.m==='raya'?mats.raya??mats.solid:null)
    if(!mat)throw Error(o.m)
-   const dejaNormal=!this.compactar||o.m==='baldosaT'||Batch.suelosNormales.has(o.m)||!!mat.userData?.normalesSuelo
+   const suelo=o.m==='baldosaT'||Batch.suelosNormales.has(o.m)||!!mat.userData?.normalesSuelo,dejaNormal=!this.compactar||suelo
    // Los suelos no: sus normales se vuelven a calcular por vértice sobre el relieve.
-   if(!dejaNormal&&o.pos.array)yield* Batch.unir(o)
+   if(this.soldar&&!suelo&&o.pos.array)yield* Batch.unir(o)
    const g=new T.BufferGeometry(),nv=o.pos.length/3,Tipo=nv>65535?Uint32Array:Uint16Array
    for(const [k,attr,s] of [['position','pos',3],['color','c',3],['normal','n',3],['uv','u',2],['index','i',1]]){
     const a=o[attr]
@@ -1014,7 +1035,7 @@ export class Batch{
    // También los avisos propios de cada calle: un material para dos o tres rectángulos.
    mesh.userData.menudo=Batch.menudos.has(o.m)||!!this.materiales&&Object.hasOwn(this.materiales,o.m)&&(g.index?.count??Infinity)<=72
    mesh.receiveShadow=true
-   mesh.castShadow=this.split&&!['road','paint','paving','old','pavers','grass','hilo'].includes(o.m)
+   mesh.castShadow=this.split&&!['road','paint','paving','old','pavers','grass','hilo','raya'].includes(o.m)
    if(o.m==='grass')mats.grass.vegetacion?.registrar(mesh,this.g,o.macizos,o.inicioRaices)
    this.g.add(mesh)
    Batch.grupoDe.set(mesh,this.g)

@@ -8,24 +8,34 @@ import {piezas} from './casasPiezas.js'
 import {pieles} from './casasPieles.js'
 import {celdasCasas,bloqueDe} from './casasIndice.js'
 import {porNegocio} from './casasBase.js'
-import {barrioDe,sortear,calzadaDe,andenDe,franjasEn} from './casasBarrios.js'
+import {celdasComercio} from './narinoVitrinas.js'
+import {sortear,calzadaDe,andenDe} from './casasBarrios.js'
+import {barrioDe,prepararReceta} from './casasComercio.js'
+import {franjasEn} from './casasFranjas.js'
 import {conjuntoDe} from './sedes.js'
-import {telefono as movil} from './telefono.js'
+import {telefono,liviana} from './telefono.js'
+import {yaEntro,alEntrar} from './entrada.js'
 // Copia de la de soltar.js: este módulo puede llegar tarde a una partida abierta desde antes de publicar, que tiene la vieja.
 const devolver=a=>{if(a.buffer.byteLength>=16384)a.buffer.transfer?.(0)}
 const {ceil,min,max,floor,round,hypot,abs}=Math
+const movil=telefono||liviana
 const PISO1=2.72,PISO=2.5,ANDEN=.16,LAMINA='carpinteria',PIEL='pielPopular'
 // Al celular le llegan ya a la mitad del lado (source/telefono.py): una cuarta parte de la memoria y sin abrir la entera, que pedía
 // 52 MB sólo para la común y la página de Safari no los devuelve. En todos, una vez en la GPU se suelta la copia de JavaScript.
-const CASAS=movil?'casas/telefono/':'casas/'
+// El computador entra con esas mismas, que bajan en la tercera parte, y cambia a las completas ya jugando.
+const chicas=new Set(),PEQUENAS='casas/telefono/',CASAS=clave=>movil?PEQUENAS:chicas.has(clave)?PEQUENAS:'casas/'
+const empezarChica=clave=>{movil||yaEntro()?chicas.delete(clave):chicas.add(clave)}
 const fichas={},pedidas=new Map()
 const laminas=new Map(),texturas=new Map() // por familia; '' es la común
+const ceder=()=>globalThis.scheduler?.yield?.()??new Promise(r=>setTimeout(r,0))
+// Un archivo que no está o que no se puede abrir no se arregla pidiéndolo otra vez.
+const noLlego=(que,{status})=>Object.assign(Error(que+' '+status),{fija:status===404||status===410}),danada=e=>{throw Object.assign(e,{fija:true})}
 // Color a la izquierda y relieve a la derecha de cada fila: se juntan en RGBA, una capa por turno
 // del navegador para no detener el cuadro.
-async function leerPieles(fam){
+async function leerPieles(fam,carpeta=CASAS('pieles'+fam),pausa=ceder,signal){
  const clave='pieles'+fam;if(!celdasCasas.has(clave))return null
- const r=await fetch(CASAS+clave+'.webp?v='+celdasCasas.get(clave));if(!r.ok)throw Error('Pieles '+r.status)
- const b=await createImageBitmap(await r.blob(),{colorSpaceConversion:'none'}),LADO=b.width/2,n=b.height/LADO,datos=new Uint8Array(LADO*LADO*4*n)
+ const r=await fetch(carpeta+clave+'.webp?v='+celdasCasas.get(clave),{signal});if(!r.ok)throw noLlego('Pieles',r)
+ const b=await createImageBitmap(await r.blob(),{colorSpaceConversion:'none'}).catch(danada),LADO=b.width/2,n=b.height/LADO,datos=new Uint8Array(LADO*LADO*4*n)
  const c=typeof OffscreenCanvas==='function'?new OffscreenCanvas(LADO*2,LADO):Object.assign(document.createElement('canvas'),{width:LADO*2,height:LADO}),g=c.getContext('2d',{willReadFrequently:true})
  for(let k=0;k<n;k++){
   g.drawImage(b,0,k*LADO,LADO*2,LADO,0,0,LADO*2,LADO)
@@ -34,30 +44,42 @@ async function leerPieles(fam){
   for(let y=0,o=k*LADO*LADO*4;y<LADO;y++)for(let x=0,i=(LADO-1-y)*LADO*8;x<LADO;x++,i+=4,o+=4){datos[o]=q[i];datos[o+1]=q[i+1];datos[o+2]=q[i+2];datos[o+3]=q[i+LADO*4]}
   // Cada fila leída pesa 2 MiB: la común trae 25 y quedaban esperando al recolector en plena carga.
   devolver(q)
-  await (globalThis.scheduler?.yield?.()??new Promise(r=>setTimeout(r,0)))
+  await pausa()
  }
  b.close();return {datos,lado:LADO,n}
 }
 const una=(mapa,k,leer)=>{if(!mapa.has(k))mapa.set(k,leer(k).catch(e=>{mapa.delete(k);throw e}));return mapa.get(k)}
-async function leerLamina(fam){
+async function leerLamina(fam,carpeta=CASAS('lamina'+fam),signal){
  const clave='lamina'+fam;if(!celdasCasas.has(clave))return null
- const r=await fetch(CASAS+'carpinteria'+fam+'.webp?v='+celdasCasas.get(clave));if(!r.ok)throw Error('Carpintería '+r.status)
- return createImageBitmap(await r.blob(),{premultiplyAlpha:'none',colorSpaceConversion:'none'})
+ const r=await fetch(carpeta+'carpinteria'+fam+'.webp?v='+celdasCasas.get(clave),{signal});if(!r.ok)throw noLlego('Carpintería',r)
+ return createImageBitmap(await r.blob(),{premultiplyAlpha:'none',colorSpaceConversion:'none'}).catch(danada)
 }
+// Las láminas de comercio se encienden de noche como el difusor de las estaciones (render.js): alumbran sus propios colores, sin luces ni
+// caras de más. En la de gremios van de arriba abajo las vitrinas, los dibujos y las palabras; la fila de los bares alumbra más. En las
+// comunes sólo alumbra lo que narinoVitrinas.js pone con su tono de prendido (luzDe): el resto de la ciudad queda igual.
+// Un solo código para todas, con la clase en `luzLamina` (0, no alumbra): por familia serían cuatro programas, y en un celular sin enlace en
+// paralelo cada uno que nace jugando detiene la GPU de 50 a 300 ms.
+const CLASE={'':1,'-calle':1,'-vitrinas':2,'-gremios':3},LUZ=`if(luzLamina>.5){
+  float prendida=step(.96,vColor.r);
+  outgoingLight+=timeOfDay*diffuseColor.rgb*vec3(1.,.87,.68)*(luzLamina<1.5?step(.985,vColor.r)*step(vColor.r,.996)*.5:luzLamina<2.5?prendida*.42:
+   vMapUv.y>.7045?1.35:prendida*(vMapUv.x<.3325&&vMapUv.y>.3535&&vMapUv.y<.529?1.4:.42));
+ }`
 const listas={},paquetes=new Map()
 // Se piden al preparar la primera celda: quien sólo consulta predios no carga el motor gráfico.
-let addMat,calle
-const motor=async()=>{({addMat}=await import('./render.js'));({calle}=await import('./casasCalle.js'))}
-const leerFamilia=async k=>{listas[k]={imagen:await una(laminas,k,leerLamina),capas:await una(texturas,k,leerPieles)}}
+let addMat,calle,escena
+const motor=async()=>{({addMat,scene:escena}=await import('./render.js'));({calle}=await import('./casasCalle.js'))}
+const primeraLamina=fam=>{empezarChica('lamina'+fam);return leerLamina(fam)},primerasPieles=fam=>{empezarChica('pieles'+fam);return leerPieles(fam)}
+const leerFamilia=async k=>{listas[k]={imagen:await una(laminas,k,primeraLamina),capas:await una(texturas,k,primerasPieles)}}
 // Para módulos de barrio que arman sus propias casas con estas láminas y pieles (quintaCamacho.js).
 export const prepararFamilias=fams=>Promise.all([motor(),...fams.map(leerFamilia)])
 export const materialesFamilia=(T,mats)=>material(T,mats)
 // Una familia de pieles para quien la use fuera de su barrio: muros de piedra de los cerramientos y de la ladera.
-export async function cargarPiel(fam){await motor();const capas=await una(texturas,fam,leerPieles);listas[fam]??={capas}}
+export async function cargarPiel(fam){await motor();const capas=await una(texturas,fam,primerasPieles);listas[fam]??={capas}}
 export const ponerPiel=(fam,T,mats)=>{if(listas[fam])materialDe(fam,T,mats)}
 export function prepararCelda(id){
- const fam=barrioDe(id)?.familia??''
- if(!pedidas.has(id))pedidas.set(id,Promise.all([una(paquetes,bloqueDe(id),k=>fetch('ciudad/casas/'+k+'.json?v='+celdasCasas.get(id)[0]).then(r=>{if(!r.ok)throw Error('Casas '+k);return r.json()})),motor(),...[...new Set(['','-calle',fam])].map(leerFamilia)])
+ // Las dos láminas de toda la ciudad de una vez; las otras las dice la receta.
+ const familias=()=>[...new Set([barrioDe(id)?.familia??'',...celdasComercio.has(id)?['-vitrinas','-gremios']:[]].flat())]
+ if(!pedidas.has(id))pedidas.set(id,Promise.all([una(paquetes,bloqueDe(id),k=>fetch('ciudad/casas/'+k+'.json?v='+celdasCasas.get(id)[0]).then(r=>{if(!r.ok)throw Error('Casas '+k);return r.json()})),motor(),leerFamilia(''),leerFamilia('-calle'),prepararReceta(id).then(()=>Promise.all([barrioDe(id)?.preparar?.(),...familias().map(leerFamilia)]))])
   .then(([f])=>{fichas[id]=f[id]}).catch(e=>{pedidas.delete(id);console.warn(e)}))
  return pedidas.get(id)
 }
@@ -70,7 +92,7 @@ function material(T,mats){for(const fam in listas)materialDe(fam,T,mats)}
 // Si se pierden los gráficos ya no hay copia que volver a subir: se leen otra vez los archivos, de a uno. Mientras llegan no se
 // sube nada. Lo que falle queda anotado: se reintenta a los 5, 15 y 45 s, luego cada minuto, y de una vez al volver la conexión.
 const subidas=[],faltan=new Set()
-let leyendo=false,fallas=0,cita
+let leyendo=false,fallas=0,cita,perdidas=0
 async function reponer(){
  if(leyendo)return
  leyendo=true;clearTimeout(cita)
@@ -87,32 +109,92 @@ async function reponer(){
  leyendo=false
 }
 globalThis.document?.getElementById?.('game')?.addEventListener('webglcontextrestored',()=>{
+ perdidas++
  for(const q of subidas){q.t.onUpdate=null;q.t.version=0;faltan.add(q)}
  fallas=0;reponer()
 })
 globalThis.addEventListener?.('online',()=>{if(faltan.size){fallas=0;reponer()}})
+// Cambiar las que entraron pequeñas por las completas, de a una y por partes: la imagen sube por franjas y las pieles de a cuatro capas
+// por cuadro. La pequeña se sigue viendo hasta que la otra está entera. Si falla la red se insiste con las mismas esperas.
+// Cada descarga tiene un plazo, más largo en cada intento: una trabada no puede detener a las que van detrás.
+let mejoras=Promise.resolve()
+const ocioso=()=>new Promise(r=>globalThis.requestIdleCallback?requestIdleCallback(r,{timeout:250}):setTimeout(r,16)),otroCuadro=()=>new Promise(r=>requestAnimationFrame(r))
+// Three recalcula los mipmaps de todas las capas en cada tanda y sólo hacen falta con la última: callarlos antes, como en franjas.js.
+function sinMipmaps(gl,subir){
+ const propia=Object.hasOwn(gl,'generateMipmap'),mipmaps=gl.generateMipmap
+ gl.generateMipmap=()=>{}
+ try{subir()}finally{if(propia)gl.generateMipmap=mipmaps;else delete gl.generateMipmap}
+}
+function mejorar(q,intento=0){
+ mejoras=mejoras.then(alEntrar).then(async()=>{
+  const antes=perdidas,{scene,renderer}=await import('./render.js'),nueva=await q.completa(scene,renderer,()=>{if(perdidas!==antes||faltan.has(q))throw Error('Se perdieron los gráficos')},AbortSignal.timeout(60000*(intento+1)))
+  chicas.delete(q.clave)
+  const vieja=q.t;q.poner(nueva);vieja.dispose();vieja.onUpdate?.()
+ }).catch(e=>{console.warn('Siguen las láminas pequeñas',e);if(!e.fija)setTimeout(()=>mejorar(q,intento+1),min(60000,5000*3**intento))})
+}
 function materialDe(fam,T,mats){
  const {imagen,capas}=listas[fam]
  if(imagen&&!mats[LAMINA+fam]){
- const t=new T.Texture(imagen);t.colorSpace=T.SRGBColorSpace;t.flipY=false;t.anisotropy=8;t.needsUpdate=true
- const soltar=()=>{t.onUpdate=null;t.image?.close?.()}
- t.onUpdate=soltar
- subidas.push({t,async leer(){t.image=await leerLamina(fam);t.onUpdate=soltar}})
- addMat(LAMINA+fam,null,{map:t,alphaTest:.45,side:T.DoubleSide,specular:0x2a2c2e,shininess:42})
+ const lamina=i=>{const t=new T.Texture(i);t.colorSpace=T.SRGBColorSpace;t.flipY=false;t.anisotropy=8;return t}
+ const soltar=t=>{t.onUpdate=null;t.image?.close?.()}
+ const t=lamina(imagen);t.needsUpdate=true;t.onUpdate=()=>soltar(t)
+ const q={t,clave:'lamina'+fam,async leer(){const i=await leerLamina(fam),t=q.t;t.image=i;t.onUpdate=()=>soltar(t)},
+  async completa(scene,_,seguir,signal){
+   const t=lamina(await leerLamina(fam,'casas/',signal))
+   try{
+    seguir()
+    if(await new Promise(r=>{if(!scene.userData.subirImagen?.(t,r))r(false)}))soltar(t)
+    else{t.needsUpdate=true;t.onUpdate=()=>soltar(t)}
+    seguir()
+   }catch(e){t.dispose();soltar(t);throw e}
+   return t
+  },
+  poner(t){q.t=m.map=t}}
+ subidas.push(q)
+ const m=materialLamina(T,LAMINA+fam,t,fam)
+ if(chicas.has(q.clave))mejorar(q)
  }
  if(!capas||mats[PIEL+fam])return
- const {n,lado}=capas,p=new T.DataArrayTexture(capas.datos,lado,lado,n),hondos=new Float32Array(32)
+ const hondos=new Float32Array(32)
  for(const [k,,f='',h=.011] of Object.values(pieles))if(f===fam)hondos[k]=h
  const blanco=new T.DataTexture(new Uint8Array([255,255,255,255]),1,1)
- p.format=T.RGBAFormat;p.type=T.UnsignedByteType;p.colorSpace=T.SRGBColorSpace;p.wrapS=p.wrapT=T.RepeatWrapping;p.minFilter=T.LinearMipmapLinearFilter;p.magFilter=T.LinearFilter
- p.generateMipmaps=true;p.anisotropy=8;p.needsUpdate=true;blanco.needsUpdate=true
- const soltar=()=>{p.onUpdate=null;devolver(p.image.data);p.image.data=capas.datos=null}
- p.onUpdate=soltar
- subidas.push({t:p,async leer(){p.image.data=(await leerPieles(fam)).datos;p.onUpdate=soltar}})
- const m=addMat(PIEL+fam,null,{map:blanco,side:T.DoubleSide,specular:0x141414,shininess:10}),antes=m.onBeforeCompile,clave=m.customProgramCacheKey
+ const arreglo=({datos,lado,n})=>{
+  const p=new T.DataArrayTexture(datos,lado,lado,n)
+  p.format=T.RGBAFormat;p.type=T.UnsignedByteType;p.colorSpace=T.SRGBColorSpace;p.wrapS=p.wrapT=T.RepeatWrapping;p.minFilter=T.LinearMipmapLinearFilter;p.magFilter=T.LinearFilter
+  p.generateMipmaps=true;p.anisotropy=8;return p
+ }
+ const soltar=p=>{p.onUpdate=null;if(p.image.data)devolver(p.image.data);p.image.data=capas.datos=null}
+ const p=arreglo(capas),uniforme={value:p};p.needsUpdate=blanco.needsUpdate=true;p.onUpdate=()=>soltar(p)
+ const q={t:p,clave:'pieles'+fam,async leer(){const {datos}=await leerPieles(fam),p=q.t;p.image.data=datos;p.onUpdate=()=>soltar(p)},
+  async completa(_,renderer,seguir,signal){
+   const nuevas=await leerPieles(fam,'casas/',ocioso,signal),p=arreglo(nuevas),subir=()=>renderer.initTexture(p)
+   try{
+    for(let k=0;k<nuevas.n;k+=4){
+     await otroCuadro();seguir()
+     for(let c=k;c<min(nuevas.n,k+4);c++)p.addLayerUpdate(c)
+     p.needsUpdate=true
+     if(k+4<nuevas.n)sinMipmaps(renderer.getContext(),subir);else subir()
+    }
+   }catch(e){p.dispose();throw e}finally{soltar(p)}
+   return p
+  },
+  poner(p){q.t=uniforme.value=p}}
+ subidas.push(q)
+ if(chicas.has(q.clave))mejorar(q)
+ // En celular suben de a cuatro capas antes de que se vea la primera casa: de una vez detenían el cuadro 40 ms.
+ escena?.userData.subirCapas?.(p)
+ materialPiel(T,PIEL+fam,blanco,uniforme,hondos)
+}
+function materialLamina(T,clave,map,fam){
+ const m=addMat(clave,null,{map,alphaTest:.45,side:T.DoubleSide,specular:0x2a2c2e,shininess:42},LUZ),antes=m.onBeforeCompile
+ m.onBeforeCompile=(s,r)=>{antes.call(m,s,r);s.uniforms.luzLamina={value:CLASE[fam]??0};s.fragmentShader='uniform float luzLamina;\n'+s.fragmentShader}
+ return m
+}
+function materialPiel(T,nombre,blanco,uniforme,hondos){
+ const m=addMat(nombre,null,{map:blanco,side:T.DoubleSide,specular:0x141414,shininess:10}),antes=m.onBeforeCompile,clave=m.customProgramCacheKey
  // La capa viaja en la parte entera de u (128 por capa); el relieve, en el alfa.
  m.onBeforeCompile=(s,r)=>{
-  antes?.call(m,s,r);s.uniforms.pieles={value:p};s.uniforms.hondos={value:hondos}
+  antes?.call(m,s,r);s.uniforms.pieles=uniforme;s.uniforms.hondos={value:hondos}
   s.fragmentShader='uniform highp sampler2DArray pieles;uniform float hondos[32];\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
    vec2 uvPiel=vMapUv;float capaPiel=floor(uvPiel.x/128.);uvPiel.x-=capaPiel*128.+64.;
    vec4 piel=texture(pieles,vec3(uvPiel,capaPiel));diffuseColor.rgb=vColor*piel.rgb;`).replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
@@ -125,6 +207,16 @@ function materialDe(fam,T,mats){
    }}`)
  }
  m.customProgramCacheKey=()=>'pieles3-'+(clave?.call(m)??'')
+ return m
+}
+// Mallas de muestra con los dos materiales de las casas, sin láminas, para enlazar sus programas durante la carga: casi cualquier
+// barrio los estrena a los pocos metros. La clave conserva la familia (render.js la lee hasta el guion) y no queda en mats.
+export async function anticipoCasas(T,mats){
+ ({addMat}=await import('./render.js'))
+ const geo=new T.BufferGeometry(),l=LAMINA+'-muestra',q=PIEL+'-muestra',mapa=()=>new T.Texture()
+ const m=[materialLamina(T,l,mapa(),''),materialPiel(T,q,mapa(),{value:null},new Float32Array(32))]
+ delete mats[l];delete mats[q]
+ return m.map(m=>new T.Mesh(geo,m))
 }
 function azarDe(id){let s=Math.imul(id|0,0x9e3779b1)>>>0;return()=>{s=s+0x6d2b79f5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 const toma=(r,l)=>l[floor(r()*l.length)]
@@ -256,6 +348,8 @@ export function* dibujar(b,t,n,d,altura,T,mats){
  }
  const vecino=(x,z,id)=>{for(const p of rejilla.get(floor(x/G)+'_'+floor(z/G))??[])if(p[0]!==id&&dentro(p[3],x,z))return p}
  const vestidos=vestirCelda(t.id,d[1],vecino);yield
+ // Un sitio hecho a mano que no llena su lote no tapa la medianera de al lado: ahí el muro baja hasta el suelo.
+ const noTapa=new Set(otros.flatMap(g=>[...g.mod.noTapa??[]]))
  const ventas=n===2?[]:null,lisa=barrioDe(t.id)?.mediaLisa
  // ¿Cae en una calzada de la cuadra? Los cercos de conjunto se miden desde el edificio y a veces daban en la vía.
  const enVia=(x,z)=>(d[0]??[]).some(([cm,,,r])=>{for(let i=1;i<r.length;i++){const [a,c]=r[i-1],u=r[i][0]-a,v=r[i][1]-c,t=max(0,min(1,((x-a)*u+(z-c)*v)/(u*u+v*v||1)));if(hypot(x-a-t*u,z-c-t*v)<cm*.01+.2)return true}return false})
@@ -263,7 +357,7 @@ export function* dibujar(b,t,n,d,altura,T,mats){
  const solidos=[]
  for(const p of d[1]){
   if(!f[p[0]]||ajeno(p[0]))continue
-  const q=vestidos.get(p[0]);casa(lote,lisa&&n===1?0:n,p,{...q,solidos,enVia,r:azarDe(q.semilla^0x2f6e2b1)},altura,T,vecino,ventas)
+  const q=vestidos.get(p[0]);casa(lote,lisa&&n===1?0:n,p,{...q,solidos,enVia,noTapa,r:azarDe(q.semilla^0x2f6e2b1)},altura,T,vecino,ventas)
   if(++k%4===0)yield
  }
  cercos.set(t.id,solidos)
@@ -297,7 +391,7 @@ function casa(b,n,[id,pisos0,,ring,frentes0],q,altura,T,vecino,ventas){
  for(const i of frentes){const [x,z]=ring[i],[X,Z]=ring[(i+1)%N],l=hypot(X-x,Z-z);if(l>mayor){mayor=l;principal=i}}
  // El piso se nivela con el andén del frente principal; en pendiente, cada puerta baja a su andén.
  const [px,pz]=ring[max(0,principal)],[qx,qz]=ring[(max(0,principal)+1)%N],piso=principal<0?suma/N:(altura(px,pz)+altura(qx,qz))/2
- {const h=asomado(ring,altura,piso+techo-.3);h?asomados.set(id,h):asomados.delete(id)}
+ {const h=asomado(ring,altura,piso+(q.nave?.h??techo)-.3);h?asomados.set(id,h):asomados.delete(id)}
  const corre=r()*3,plano=(m,p,c,uv)=>{const [k,E,f='']=pieles[m];b.face(PIEL+f,p,c,uv.map((v,i)=>i%2?v/E:k*128+64+v/E))}
  // En la cuesta el vecino de abajo queda más hondo: su techo también, y la medianera baja hasta él.
  const caida=r=>{let h=1e9;for(const [x,z] of r)h=min(h,altura(x,z));return min(0,h-piso)}
@@ -322,7 +416,7 @@ function casa(b,n,[id,pisos0,,ring,frentes0],q,altura,T,vecino,ventas){
   const losa=(a,e,y,h,o,c,m='solid')=>{cara(m,c,a,e,y,y+h,o);if(n<2)return;const t=[P(a,y+h,o),P(a,y+h,0),P(e,y+h,0),P(e,y+h,o)],d=[P(a,y,0),P(a,y,o),P(e,y,o),P(e,y,0)],uv=[a,0,a,o,e,o,e,0];if(m==='solid'){b.face(m,t,c,L4);b.face(m,d,c,L4)}else{plano(m,t,c,uv);plano(m,d,c,uv)}}
   const suelo=hondo-piso-.4
   if(!esFrente(i)){
-   const w=vecino(x+u*L/2+v*.35,z+v*L/2-u*.35,id),y=w?min(techo,alero(w[1])-.4+caida(w[3])):suelo
+   const w=vecino(x+u*L/2+v*.35,z+v*L/2-u*.35,id),y=w&&!q.noTapa?.has(w[0])?min(techo,alero(w[1])-.4+caida(w[3])):suelo
    if(y<techo-.05)cara(muro[0],muro[1],0,L,y,techo+antepecho)
    // Costado de esquina que da a la calle: ventanas arriba y alguna abajo, no un muro ciego de media cuadra.
    // Con su propia semilla, para no mover el sorteo del resto de la casa.
@@ -341,7 +435,8 @@ function casa(b,n,[id,pisos0,,ring,frentes0],q,altura,T,vecino,ventas){
    if(n===2&&!w&&!abierto&&L>4.2&&!vecino(x+u*L/2+v*2.6,z+v*L/2-u*2.6,id)&&r()<(q.B.grafiti??.34)){const s=2+r()*(L-4);poner(pintas[floor(r()*pintas.length)],s,.45+min(.2,max(-1.5,altura(x+u*s,z+v*s)-piso)),.02,min(3.4,L-.6))}
    continue
   }
-  const vuelo=q.vuelo&&L>2?q.vuelo:0,y1=ANDEN+PISO1
+  // Donde la calle pasa pegada a la fachada, el segundo piso no sale: quedaba atravesado sobre los carros.
+  const sobreVia=f=>[.12,.5,.88].some(t=>q.enVia?.(x+u*L*t+v*f,z+v*L*t-u*f)),vuelo=!q.vuelo||L<=2||sobreVia(q.vuelo*.4)?0:sobreVia(q.vuelo)?q.vuelo*.4:q.vuelo,y1=ANDEN+PISO1
   // Los dos lados de una esquina se prolongan para cerrar el volado.
   const giro=j=>{const [a,c]=ring[(j+N)%N],[e,g]=ring[(j+1+N)%N];return (e-a)*v-(g-c)*u}
   const A=vuelo&&esFrente(i-1)&&giro(i-1)>.3?-vuelo:0,E=vuelo&&esFrente(i+1)&&giro(i+1)<-.3?L+vuelo:L
@@ -368,10 +463,11 @@ function casa(b,n,[id,pisos0,,ring,frentes0],q,altura,T,vecino,ventas){
   const choca=(s0,s1,o0,o1)=>{const s=(s0+s1)/2,o=(o0+o1)/2;q.solidos.push([x+u*s+v*o,z+v*s-u*o,s1-s0,o1-o0,Math.atan2(v,u)])}
   const local={choca,b,n,T,q,r,i,L,A,E,u,v,P,H,x,z,vuelo,pisos,piso,techo,antepecho,principal:i===principal,altura,cara,poner,losa,plano,col,lejos,andenEn,vecino,id,cotas:COTAS}
   if(n===2&&q.comercio&&i===principal)ventas?.push(local)
-  // La receta puede dibujar el frente entero (devuelve true) o agregar piezas encima del común.
+  // La receta puede dibujar el frente entero (devuelve true), agregar piezas encima del común o hacerse cargo del primer piso (local.bajo).
   if(q.B.frente?.(local)===true)continue
   if(grande){nave(q,r,n,L,pisos,i===principal,techo,poner,losa,cara,lejos,col,andenEn);continue}
-  primero(q,r,n,L,i===principal,poner,losa,lejos,col,andenEn,(s,y,o,uv)=>b.face(LAMINA,[P(s-.3,y,o+.22),P(s-.3,y,o-.22),P(s+.3,y,o-.22),P(s+.3,y,o+.22)],col('#ffffff'),uv),
+  // La receta puede armar sólo el primer piso (devuelve true) y dejar aquí lo de arriba.
+  if(!local.bajo&&q.B.local?.(local)!==true)primero(q,r,n,L,i===principal,poner,losa,lejos,col,andenEn,(s,y,o,uv)=>b.face(LAMINA,[P(s-.3,y,o+.22),P(s-.3,y,o-.22),P(s+.3,y,o-.22),P(s+.3,y,o+.22)],col('#ffffff'),uv),
    (l,y,c)=>{const a=.15,e=l-.15,o=1.05,p=[P(a,y+2.34,.03),P(a,y+2.02,o),P(e,y+2.02,o),P(e,y+2.34,.03)];b.face('solid',[p[1],p[0],p[3],p[2]],col(c),L4);b.face('solid',p,col(c).multiplyScalar(.55),L4);cara('solid',col(c).multiplyScalar(.85),a,e,y+1.84,y+2.02,o)},
    (m,s,y)=>{const [a,g,e,k]=piezas[m],i=vuelo+.1,f=i+.55;if(pisos<2)return;for(const [A,E,d] of [[i,f,-.012],[f,i,.012]])b.face(LAMINA,[P(s+d,y,A),P(s+d,y+1.7,A),P(s+d,y+1.7,E),P(s+d,y,E)],new T.Color('#ffffff'),[e,1-g,e,1-k,a,1-k,a,1-g])},
    // Según el sitio y no al azar: así dos locales vecinos nunca repiten aviso.
@@ -420,7 +516,7 @@ function casa(b,n,[id,pisos0,,ring,frentes0],q,altura,T,vecino,ventas){
  if(q.B.casa?.(completo)!==true)cubierta(b,n,ring,q,H,techo,plano,col,T,r,principal)
 }
 // Primer piso: puerta, ventana con reja, garaje de lámina o local.
-const dePuerta=[11,2,12,...['moda','moda','miscelanea','peluqueria','celulares','papeleria'].flatMap(k=>porNegocio[k]??[])],deTienda=[0,6,10,1,...['tienda','tienda','panaderia','fruver','miscelanea'].flatMap(k=>porNegocio[k]??[])],cualquiera=[1,2,3,4,5,6,7,8,9,10,11,12,...Object.values(porNegocio).flat()]
+const dePuerta=[11,2,12,...['moda','moda','miscelanea','peluqueria','celulares','papeleria'].flatMap(k=>porNegocio[k]??[])],deTienda=[0,6,10,1,...['tienda','tienda','fruver','miscelanea'].flatMap(k=>porNegocio[k]??[])],cualquiera=[1,2,3,4,5,6,7,8,9,10,11,12,...Object.values(porNegocio).flat()]
 const pintas=Object.keys(piezas).filter(n=>/^b(ca_)?q\d+$/.test(n))
 function primero(q,r,n,L,principal,poner,losa,lejos,col,andenEn,tapaDe,toldo,bandera,turno){
  const o=lejos,lista=[],{puerta,garaje,reja}=q
@@ -453,11 +549,12 @@ function primero(q,r,n,L,principal,poner,losa,lejos,col,andenEn,tapaDe,toldo,ban
   s+=w+aire
  }
  if(locales&&n){
-  // El aviso corresponde a lo que se ve en la vitrina; con la cortina abajo puede ser cualquiera.
-  const van=lista.some(e=>e[0]==='t1')?dePuerta:lista.some(e=>e[0]==='t0')?deTienda:q.B.avisos?.length&&turno%5<2?q.B.avisos:cualquiera,e=van[floor(turno*.618034%1*van.length)],m=typeof e==='number'?'a'+e:e,W=min(L-.3,2.8*(L>5?1.25:1));if(q.vuelo)poner(m,L/2,ANDEN+PISO1-.3,q.vuelo+.09,W,.6);else poner(m,L/2,ANDEN+2.24,o+.06,W,.46)
+  // El aviso corresponde a lo que se ve en la vitrina; con la cortina abajo puede ser cualquiera. En una calle de comercio, los del oficio
+  // de la casa (suyos): si ese oficio no tiene avisos pintados, ninguno.
+  const van=q.B.suyos??(lista.some(e=>e[0]==='t1')?dePuerta:lista.some(e=>e[0]==='t0')?deTienda:q.B.avisos?.length&&turno%5<2?q.B.avisos:cualquiera);if(van.length){const e=van[floor(turno*.618034%1*van.length)],m=typeof e==='number'?'a'+e:e,W=min(L-.3,2.8*(L>5?1.25:1));if(q.vuelo)poner(m,L/2,ANDEN+PISO1-.3,q.vuelo+.09,W,.6);else poner(m,L/2,ANDEN+2.24,o+.06,W,.46)}
   if(n===2){
    if(r()<.5)toldo(L,ANDEN+andenEn(L/2),q.toldo)
-   if(r()<.45)bandera('n'+turno%4,r()<.5?.35:L-.35,ANDEN+2.9)
+   if(r()<.45&&!q.B.suyos)bandera('n'+turno%4,r()<.5?.35:L-.35,ANDEN+2.9)
   }
  }else if(n===2&&r()<.02)poner('a13',L/2,ANDEN+PISO1+.75,(q.vuelo||0)+.04,1.5,.36)
 }
@@ -492,7 +589,7 @@ function costados({q,ring,frentes,techo,plano,col,vecino,id,H,caida,cotas:{ANDEN
  const N=ring.length,tope=techo+(q.techo==='terraza'?.24:q.alerito?0:.32)
  for(let i=0;i<N;i++){
   const [x,z]=ring[i],[X,Z]=ring[(i+1)%N],L=hypot(X-x,Z-z);if(L<2.5||frentes.includes(i))continue
-  const u=(X-x)/L,v=(Z-z)/L,en=s=>vecino(x+u*s+v*.35,z+v*s-u*.35,id),alto=w=>w?min(techo,ANDEN+PISO1+max(0,round(w[1])-1)*PISO-.4+caida(w[3])):-1.2,m=en(L/2);if(!m)continue
+  const u=(X-x)/L,v=(Z-z)/L,en=s=>vecino(x+u*s+v*.35,z+v*s-u*.35,id),alto=w=>w&&!q.noTapa?.has(w[0])?min(techo,ANDEN+PISO1+max(0,round(w[1])-1)*PISO-.4+caida(w[3])):-1.2,m=en(L/2);if(!m)continue
   const y0=alto(m),y1=y0>=techo-.05?tope:y0+.1,K=max(3,round(L/2)),h=[];for(let k=0;k<K;k++)h.push(alto(en((k+.5)*L/K)))
   for(let k=0;k<K;){
    let e=k;while(e<K&&h[e]===h[k])e++
